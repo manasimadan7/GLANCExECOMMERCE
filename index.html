@@ -1,0 +1,1491 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glance AI Stylist — prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>/* ?embed shows only the phone (used by the case-study deck) */ if(new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed');</script>
+<style>
+.embed .nav{display:none}
+.embed body{background:transparent;padding:0;overflow:hidden}
+.embed .phone{box-shadow:none}
+:root{
+  --stage:#E9E7E2; --bg:#F5F3EF; --card:#FFFFFF; --ink:#151515; --ink2:#3A3936;
+  --muted:#8C8982; --faint:#B9B6AF; --line:#ECE9E3; --chip:#F0EEE9;
+  --accent:#A9CC4F; --accent-ink:#1E2A07; --accent-soft:#EDF3DD; --accent-deep:#7C9E2A;
+  --font:"Space Grotesk",Inter,-apple-system,"Segoe UI",sans-serif; --sage:#7F8F6F; --sage-soft:#E4E9DD;
+  --shadow:0 1px 2px rgba(20,20,20,.04),0 8px 24px rgba(20,20,20,.06);
+  --r-lg:28px; --r-md:20px; --r-sm:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:Inter,-apple-system,"Segoe UI",sans-serif;background:var(--stage);color:var(--ink);
+  display:flex;gap:40px;align-items:center;justify-content:center;padding:24px;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,textarea{font:inherit;color:inherit}
+svg{display:block}
+
+/* ---------- side navigator ---------- */
+.nav{width:240px;align-self:center}
+.nav h1{font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.nav p{font-size:13px;color:var(--muted);margin:8px 0 22px;line-height:1.5}
+.nav .grp{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 0 4px}
+.nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:6px 12px;border-radius:12px;font-size:14px;color:var(--ink2)}
+.nav button:hover{background:rgba(255,255,255,.6)}
+.nav button.on{background:#fff;color:var(--ink);font-weight:500;box-shadow:var(--shadow)}
+.nav button i{font-style:normal;font-size:11px;color:var(--muted);width:18px}
+.nav .note{margin-top:22px;font-size:12px;color:var(--muted);line-height:1.5;border-top:1px solid #d9d6cf;padding-top:14px}
+
+/* ---------- phone ---------- */
+.phone{width:390px;height:844px;border-radius:54px;background:#111;padding:10px;box-shadow:0 30px 60px rgba(0,0,0,.18),0 0 0 1px #000;flex:none;position:relative}
+.screenwrap{font-family:var(--font);position:relative;width:100%;height:100%;border-radius:44px;overflow:hidden;overflow:clip;background:var(--bg)}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:34px;border-radius:20px;background:#000;z-index:60}
+.status{position:absolute;top:0;left:0;right:0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:6px 30px 0 34px;font-size:15px;font-weight:600;z-index:55;pointer-events:none}
+.status.light{color:#fff}
+.status .sig{display:flex;gap:6px;align-items:center}
+.homebar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:var(--ink);z-index:55;pointer-events:none}
+.homebar.light{background:#fff}
+
+.screen{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden;overflow:clip}
+.screen.on{display:flex;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.scroll{flex:1;overflow-y:auto;scrollbar-width:none;padding-bottom:110px}
+.scroll::-webkit-scrollbar{display:none}
+
+/* common bits */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:58px 20px 10px}
+.topbar h2{font-size:17px;font-weight:600;letter-spacing:-.01em}
+.iconbtn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--card);box-shadow:var(--shadow)}
+.iconbtn.flat{background:none;box-shadow:none}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;background:var(--chip);font-size:12.5px;font-weight:500;white-space:nowrap}
+.chip.accent{background:var(--accent);color:var(--accent-ink)}
+.chip.ghost{background:rgba(255,255,255,.75);backdrop-filter:blur(8px)}
+.chip.dark{background:rgba(20,20,20,.55);color:#fff;backdrop-filter:blur(10px)}
+.btn{height:54px;border-radius:27px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:15px;width:100%}
+.btn.primary{background:var(--ink);color:#fff}
+.btn.soft{background:var(--chip)}
+.btn.line{border:1.5px solid var(--ink)}
+.btn.sm{height:42px;font-size:14px;border-radius:21px}
+.price{font-size:12px;color:var(--muted);font-weight:500}
+.muted{color:var(--muted)}
+.h-xl{font-size:30px;font-weight:600;letter-spacing:-.03em;line-height:1.08}
+.h-l{font-size:20px;font-weight:600;letter-spacing:-.02em}
+.small{font-size:12.5px}
+.sw{width:22px;height:22px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+
+/* avatar renders: one source image, framing via transform */
+.av{position:relative;overflow:hidden;background:#cfc8bd}
+.av img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 0;transform-origin:50% 6%;transition:transform .45s cubic-bezier(.2,.8,.2,1),filter .3s}
+.av.f-hs img{transform:scale(2.5)}
+.av.f-tq img{transform:scale(1.5)}
+.av.f-fb img{transform:scale(1.03)}
+/* lk-N picks which avatar render an .av shows (see AVS in the script) */
+
+/* bottom tab bar (ref: furniture app) */
+/* floating pill nav (ref): active tab = lime icon circle + label in a tinted pill */
+.tabbar{position:absolute;left:14px;right:14px;bottom:20px;height:66px;border-radius:33px;background:#fff;box-shadow:0 10px 30px rgba(20,20,20,.13),0 0 0 1px rgba(0,0,0,.03);display:none;justify-content:space-between;align-items:center;padding:0 8px;z-index:40}
+.tabbar.show{display:flex}
+.tabbar button{display:flex;align-items:center;gap:8px;height:50px;padding:0 12px;border-radius:25px;color:var(--ink);position:relative;transition:background .2s}
+.tabbar .ic{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;transition:.2s}
+.tabbar .lbl{display:none;font-size:14px;font-weight:600}
+.tabbar button.on{background:var(--accent-soft);padding:0 16px 0 5px}
+.tabbar button.on .ic{width:40px;height:40px;background:var(--accent);color:var(--accent-ink)}
+.tabbar button.on .lbl{display:inline}
+.tabbar em{position:absolute;top:6px;left:26px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--ink);color:#fff;font:600 10px/17px var(--font);font-style:normal;display:none}
+.tabbar em.on{display:block}
+.tabbar button.on em{display:none}
+.tabbar.dark{background:#1d1d1d;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.tabbar.dark button{color:#cfcfcf}
+.tabbar.dark button.on{background:#2c3517}.tabbar.dark button.on .lbl{color:#fff}
+
+/* ---------- home (ref: green e-commerce home) ---------- */
+.h-top{display:flex;justify-content:space-between;align-items:center;padding:56px 20px 0}
+.rbtn{width:46px;height:46px;border-radius:50%;background:#fff;box-shadow:var(--shadow);display:grid;place-items:center;position:relative}
+.rbtn em{position:absolute;top:-2px;right:-2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font:700 10px/18px var(--font);font-style:normal;display:none}
+.rbtn em.on{display:block}
+.wordmark{font-weight:700;font-size:19px;letter-spacing:-.03em}
+.h-search{display:flex;align-items:center;margin:16px 20px 0;height:54px;background:#fff;border-radius:27px;box-shadow:var(--shadow);padding:0 6px 0 18px}
+.sfield{flex:1;height:100%;display:flex;align-items:center;gap:10px;color:var(--faint);font-size:14.5px;text-align:left}
+.sfield svg{color:var(--muted)}
+.sfilter{width:44px;height:40px;border-left:1px solid var(--line);display:grid;place-items:center}
+.banners{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:18px 20px 0}
+.banners::-webkit-scrollbar{display:none}
+.ban{flex:0 0 100%;height:172px;border-radius:26px;position:relative;overflow:hidden;scroll-snap-align:center;padding:16px;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.ban.lime{background:var(--accent) radial-gradient(circle at 62% 8%,transparent 46px,rgba(255,255,255,.16) 47px,rgba(255,255,255,.16) 64px,transparent 65px)}
+.ban.dark{background:var(--ink);color:#fff}
+.ban.sand{background:#E9E2D6}
+.ban .tag{background:var(--ink);color:#fff;font-size:11px;font-weight:600;padding:5px 11px;border-radius:10px}
+.ban .tag.light{background:var(--accent);color:var(--accent-ink)}
+.ban h3{font-size:17px;font-weight:600;line-height:1.25;letter-spacing:-.01em;position:relative;z-index:2}
+.ban .go{margin-top:auto;height:44px;border-radius:22px;background:var(--ink);color:#fff;display:flex;align-items:center;gap:12px;padding:0 5px 0 16px;font-weight:600;font-size:14px;position:relative;z-index:2}
+.ban .go.light{background:#fff;color:var(--ink)}
+.ban .go i{width:34px;height:34px;border-radius:50%;background:#fff;color:var(--ink);display:grid;place-items:center;font-style:normal}
+.ban .go.light i{background:var(--accent)}
+.ban .fig{position:absolute;right:4px;top:6px;height:330px;pointer-events:none}
+.ban .arch{position:absolute;right:14px;top:14px;bottom:14px;width:36%;border-radius:70px 70px 16px 16px;background:center/cover;overflow:hidden}
+.ban-dots{display:flex;justify-content:center;gap:5px;margin-top:10px}
+.ban-dots i{width:7px;height:7px;border-radius:4px;background:#D6D3CC;transition:.25s}
+.ban-dots i.on{width:22px;background:var(--accent)}
+.catrow{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px 2px}
+.cat{flex:0 0 116px;height:66px;border-radius:16px;background:#ECEBE7;display:flex;align-items:center;padding-left:12px;font-size:13px;font-weight:500;line-height:1.2;position:relative;overflow:hidden;text-align:left}
+.cat .ci{position:absolute;right:0;top:0;bottom:0;width:54px;background:center/170% no-repeat}
+.sec-h button{color:var(--accent-deep);font-weight:500}
+/* compact "on you today" strip */
+.onyou{display:flex;align-items:center;gap:12px;width:100%;background:#fff;border-radius:22px;padding:8px 12px 8px 8px;box-shadow:var(--shadow);text-align:left}
+.onyou .av{width:78px;height:96px;border-radius:16px;flex:none}
+.oy-body{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.oy-body b{font-size:15px;font-weight:600;margin-top:2px}
+.oy-pieces{display:flex;gap:5px;margin-top:5px}
+.oy-pc{width:28px;height:28px;border-radius:8px;background:#EEECE8 center/cover;box-shadow:inset 0 0 0 1px rgba(0,0,0,.05)}
+.oy-go{width:36px;height:36px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;flex:none}
+#home::before,#search::before,#wishlist::before,#cart::before,#profile::before{content:"";position:absolute;top:0;left:0;right:0;height:52px;background:linear-gradient(var(--bg) 65%,rgba(245,243,239,0));z-index:30;pointer-events:none}
+/* home additions */
+.searchbar{margin:14px 20px 0;height:46px;border-radius:23px;background:var(--card);box-shadow:var(--shadow);display:flex;align-items:center;gap:10px;padding:0 16px;color:var(--muted);font-size:14px;width:calc(100% - 40px);text-align:left}
+.searchbar.live{margin:0;width:100%;color:var(--ink)}
+.searchbar input{flex:1;border:0;outline:0;background:none;font-size:15px}
+.prod-rail{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:10px 20px 2px}
+.prod-rail::-webkit-scrollbar{display:none}
+.prod-rail .prodcard{flex:0 0 calc(100% - 26px);scroll-snap-align:center}
+.prod-rail .prodcard:only-child{flex-basis:100%}
+.offers{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:2px 20px 4px;scroll-snap-type:x mandatory}
+.offer{flex:0 0 290px;height:150px;border-radius:22px;padding:16px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;scroll-snap-align:start;background:var(--card) center/cover;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.offer .ok{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.offer b{font-size:19px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.offer .cta{font-size:12.5px;font-weight:600}
+.offer.img{background-size:cover;background-position:center}
+.offer.dark{background:var(--ink);color:#fff}.offer.dark .ok{color:#9a9893}
+.offer.lime{background:var(--accent);color:var(--accent-ink)}.offer.lime .ok{color:#6a7a2a}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px}
+.quick button{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:11.5px;color:var(--ink2);position:relative}
+.quick i{width:56px;height:56px;border-radius:18px;background:var(--card);box-shadow:var(--shadow);display:grid;place-items:center;color:var(--ink)}
+.quick em{position:absolute;top:-4px;right:8px;width:18px;height:18px;border-radius:50%;background:var(--accent);font:600 10px/18px Inter,sans-serif;font-style:normal}
+/* product grid (ref: shop grids) */
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px}
+.pcard{text-align:left;position:relative}
+.pcard .im{aspect-ratio:4/5;border-radius:18px;background:#EEECE8 center/cover;position:relative}
+.pcard .heart{position:absolute;top:8px;right:8px;width:32px;height:32px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.pcard .heart.on svg{fill:var(--ink)}
+.pcard .tryon{position:absolute;left:8px;bottom:8px;height:26px;padding:0 10px;border-radius:13px;background:rgba(255,255,255,.92);font-size:11px;font-weight:600;display:flex;align-items:center;gap:4px}
+.pcard .nm{font-size:13px;font-weight:500;margin-top:8px;line-height:1.3}
+.pcard .br{font-size:11.5px;color:var(--muted);margin-top:1px}
+.pcard .pr{font-size:13px;margin-top:3px}
+.pcard .act{display:flex;gap:6px;margin-top:8px}
+.pcard .act button{flex:1;height:32px;border-radius:16px;background:var(--chip);font-size:12px;font-weight:500}
+.cat-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:14px -20px 6px;padding:0 20px}
+.cat-tabs button{height:34px;padding:0 15px;border-radius:17px;background:var(--card);font-size:13px;font-weight:500;color:var(--muted);flex:none;box-shadow:inset 0 0 0 1px var(--line)}
+.cat-tabs button.on{background:var(--ink);color:#fff;box-shadow:none}
+.empty{display:none;text-align:center;padding:60px 20px}
+.empty.on{display:block}
+.looks-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.looks-grid .moment{flex:none;width:auto}
+.looks-grid .moment .av{height:200px}
+/* cart (ref: grocery cart) */
+.cart-row{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:18px;padding:14px 16px;margin-bottom:10px;font-size:14.5px;width:100%}
+.cart-item{display:flex;gap:12px;background:var(--card);border-radius:20px;padding:10px;margin-bottom:10px;position:relative}
+.cart-item .im{width:92px;height:92px;border-radius:14px;background:#EEECE8 center/cover;flex:none}
+.cart-item .bd{flex:1;display:flex;flex-direction:column;min-width:0}
+.cart-item .nm{font-size:14px;font-weight:500;padding-right:56px;line-height:1.3}
+.cart-item .br{font-size:12px;color:var(--muted);margin-top:2px}
+.cart-item .pr{position:absolute;right:14px;top:12px;font-size:14px;font-weight:600}
+.cart-item .ft{margin-top:auto;display:flex;align-items:center;justify-content:space-between}
+.qty{display:flex;align-items:center;background:var(--chip);border-radius:12px;height:34px}
+.qty button{width:34px;height:34px;font-size:18px}
+.qty span{min-width:18px;text-align:center;font-size:14px;font-weight:500}
+.cart-item .mini{display:flex;gap:4px}
+.cart-item .mini button{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;color:var(--faint)}
+.paybar{position:absolute;left:0;right:0;bottom:92px;padding:12px 20px 12px;background:linear-gradient(transparent,var(--bg) 22%);z-index:10}
+.paybar .cart-row{box-shadow:var(--shadow)}
+.btn.pay{justify-content:space-between;padding:0 24px;height:58px;font-size:17px}
+.btn.pay #payTotal{font-weight:600}
+/* profile */
+.pf-card{position:relative;height:320px;border-radius:26px;overflow:hidden;margin-top:4px}
+.pf-info{position:absolute;left:12px;right:12px;bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;color:#fff;background:rgba(20,20,20,.45);backdrop-filter:blur(12px);border-radius:18px;padding:12px 12px 12px 16px}
+.pf-info b{font-size:17px;font-weight:600}
+.pf-list{background:var(--card);border-radius:20px;padding:4px 14px}
+.pf-list button{display:flex;align-items:center;gap:12px;width:100%;padding:13px 0;border-bottom:1px solid var(--line);text-align:left;font-size:14.5px}
+.pf-list button:last-child{border-bottom:0}
+.pf-list i{width:34px;height:34px;border-radius:11px;background:var(--chip);display:grid;place-items:center;font-style:normal;font-size:15px;flex:none}
+.pf-list span{flex:1;display:flex;flex-direction:column}
+.pf-list small{font-size:12px;color:var(--muted);margin-top:2px}
+.pf-list b{color:var(--faint);font-size:20px;font-weight:400}
+/* fit confidence + checkout sheets */
+.fitrows{display:flex;flex-direction:column;border-radius:16px;background:var(--chip);padding:2px 12px}
+.fitrows div{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(0,0,0,.06)}
+.fitrows div:last-child{border-bottom:0}
+.fitrows i{font-style:normal;width:30px;height:30px;border-radius:10px;background:#fff;display:grid;place-items:center;font-size:14px;flex:none}
+.fitrows span{flex:1;display:flex;flex-direction:column;font-size:13.5px}
+.fitrows b{font-weight:600}.fitrows small{font-size:11.5px;color:var(--muted);margin-top:1px}
+.fitrows em{font-style:normal;font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:8px;background:#fff}
+.fitrows em.ok{background:var(--accent-soft);color:var(--accent-deep)}
+.payrows{border-radius:16px;background:var(--chip);padding:2px 14px}
+.payrows div{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid rgba(0,0,0,.06);font-size:13.5px}
+.payrows div:last-child{border-bottom:0}
+.payrows span{color:var(--muted)}.payrows b{font-weight:600}
+
+/* sheets */
+.scrim{position:absolute;inset:0;background:rgba(15,15,15,.32);z-index:70;opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:30px 30px 0 0;z-index:80;padding:10px 20px 34px;transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1);max-height:88%;overflow-y:auto;scrollbar-width:none}
+.sheet.on{transform:none}
+.sheet .grab{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
+.sheet h3{font-size:18px;font-weight:600;letter-spacing:-.01em;margin-bottom:4px}
+.sheet .sub{font-size:13px;color:var(--muted);margin-bottom:16px}
+.row{display:flex;align-items:center;gap:12px}
+.list-btn{display:flex;align-items:center;gap:12px;width:100%;padding:14px 4px;border-bottom:1px solid var(--line);font-size:15px;text-align:left}
+.list-btn:last-child{border-bottom:0}
+.seg{display:flex;background:var(--chip);border-radius:16px;padding:4px;gap:4px}
+.seg button{flex:1;height:38px;border-radius:12px;font-size:13px;font-weight:500;color:var(--muted)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+
+.toast{position:absolute;left:50%;bottom:110px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:11px 16px;border-radius:16px;font-size:13px;z-index:90;opacity:0;transition:.25s;white-space:nowrap;display:flex;gap:12px;align-items:center;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{color:var(--accent);font-weight:600}
+
+/* ================= 1. LOCK SCREEN ================= */
+#lock{background:#55634a}
+#lock::before{content:"";position:absolute;inset:-20px;background:url(assets/texture.png) center/cover;filter:blur(1.5px) saturate(.95)}
+#lock::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(30,36,26,.25),transparent 30%,transparent 70%,rgba(30,36,26,.35))}
+#lock>*{position:relative;z-index:1}
+#lock>.lk-foot{position:absolute}
+.lk-head{text-align:center;color:#fff;padding-top:56px}
+.lk-head .date{font-size:19px;font-weight:500;margin-top:14px;opacity:.95}
+/* product card (Figma 13-217): packshot left, name/price/desc right, 4 actions */
+.prodcard{background:var(--card);border-radius:22px;padding:10px;display:grid;grid-template-columns:84px 1fr;gap:4px 12px;text-align:left;box-shadow:var(--shadow)}
+.prodcard .ph{grid-row:span 2;width:84px;height:84px;border-radius:14px;background:#EEECE8 center/cover;cursor:pointer}
+.prodcard .ttl{display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding-top:2px;cursor:pointer}
+.prodcard .ttl b{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.prodcard .ttl span{font-size:13px;font-weight:600}
+.prodcard .ds{font-size:11.5px;color:var(--muted);line-height:1.35;margin-top:-2px}
+.prodcard .acts{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}
+.prodcard .acts button{height:34px;border-radius:12px;background:var(--chip);display:grid;place-items:center}
+.prodcard .acts button.outline{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.prodcard .acts button.lime{background:var(--accent);color:var(--accent-ink)}
+.prodcard .acts button.on{background:var(--ink);color:#fff}
+.lk-prod{margin:10px 22px 0;position:relative;z-index:2}
+.lk-head .time{font-size:84px;font-weight:300;letter-spacing:-.04em;line-height:1;margin-top:2px}
+.widget{margin:16px 22px 0;border-radius:26px;overflow:hidden;position:relative;height:340px;touch-action:none;user-select:none;box-shadow:0 10px 30px rgba(0,0,0,.25);cursor:grab}
+.widget .av{position:absolute;inset:0}
+.widget .track{position:absolute;inset:0;display:flex;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.widget .track .av{position:relative;flex:0 0 100%;inset:auto}
+.widget .cap{position:absolute;left:0;right:0;bottom:0;padding:44px 16px 14px;background:linear-gradient(transparent,rgba(20,20,18,.62));color:#fff}
+.widget .cap .occ{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.widget .cap .hint{font-size:12.5px;opacity:.8;margin-top:2px}
+.dots{display:flex;gap:5px;justify-content:center;margin-top:10px}
+.dots i{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.45)}
+.dots i.on{background:#fff;width:14px;border-radius:3px}
+.glance-mark{position:absolute;right:14px;top:12px;font-size:11px;font-weight:600;letter-spacing:.04em;color:#fff;opacity:.7}
+.lk-foot{position:absolute;left:0;right:0;bottom:30px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 46px}
+.lk-round{width:50px;height:50px;border-radius:50%;background:rgba(40,44,38,.45);backdrop-filter:blur(12px);display:grid;place-items:center;color:#fff}
+.lk-foot .swipe{position:absolute;left:0;right:0;bottom:-6px;font-size:12px!important;text-align:center;color:#fff;font-size:13px;opacity:.85;pointer-events:none}
+.press-ring{position:absolute;inset:0;border-radius:26px;box-shadow:inset 0 0 0 0 rgba(221,242,122,.9);transition:box-shadow .5s;pointer-events:none}
+.widget.pressing .press-ring{box-shadow:inset 0 0 0 4px rgba(221,242,122,.9)}
+
+/* ================= HOME (in-app) ================= */
+.greet{padding:58px 20px 0;display:flex;justify-content:space-between;align-items:flex-start}
+.greet .h-xl span{color:var(--muted)}
+.hero{margin:14px 20px 0;border-radius:var(--r-lg);overflow:hidden;position:relative;height:390px;box-shadow:var(--shadow);cursor:pointer}
+.hero .av{position:absolute;inset:0}
+.hero .top{position:absolute;top:14px;left:14px;right:14px;display:flex;justify-content:space-between}
+.hero .bot{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);border-radius:20px;padding:14px;display:flex;align-items:center;gap:12px}
+.hero .bot .t{font-weight:600;font-size:15px}
+.hero .bot .s{font-size:12.5px;color:var(--muted);margin-top:2px}
+.hotspot{position:absolute;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.7);backdrop-filter:blur(4px);transform:translate(-50%,-50%)}
+.hotspot::after{content:"";width:16px;height:16px;border-radius:50%;background:#fff;display:block;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.hotspot::before{content:"+";position:absolute;font-size:13px;font-weight:600;color:var(--ink);z-index:2;line-height:1}
+.hotspot.pulse{animation:pulse 2.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,255,255,.55)}70%{box-shadow:0 0 0 14px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
+.sec{padding:26px 20px 0}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.sec-h h4{font-size:16px;font-weight:600;letter-spacing:-.01em}
+.sec-h button{font-size:13px;color:var(--muted)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{background:var(--card);border-radius:var(--r-md);padding:16px;text-align:left;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:22px;min-height:132px}
+.tile .ic{width:38px;height:38px;border-radius:12px;background:var(--chip);display:grid;place-items:center}
+.tile.dark{background:var(--ink);color:#fff}
+.tile.dark .ic{background:rgba(255,255,255,.12)}
+.tile .tt{font-weight:600;font-size:14.5px}
+.tile .ts{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.35}
+.tile.dark .ts{color:#a9a7a2}
+.moments{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:2px 20px 4px}
+.moment{flex:0 0 132px;background:var(--card);border-radius:18px;overflow:hidden;box-shadow:var(--shadow);text-align:left}
+.moment .av{height:150px}
+.moment .m{padding:10px 12px 12px}
+.moment .m b{font-size:13px;font-weight:600;display:block}
+.moment .m span{font-size:11.5px;color:var(--muted)}
+.reply-card{background:var(--card);border-radius:var(--r-md);padding:14px;display:flex;gap:12px;align-items:center;box-shadow:var(--shadow);width:100%;text-align:left}
+.reply-card .pp{width:44px;height:44px;border-radius:50%;background:#E8D9CC;display:grid;place-items:center;font-weight:600;color:#7a5a44;flex:none}
+
+/* ================= AVATAR EDITOR (ref: chair hotspots + colour column) ================= */
+#editor{background:#ECEAE6}
+.ed-stage{position:relative;height:470px;margin-top:0}
+.ed-stage .av{position:absolute;left:58px;right:20px;top:100px;bottom:0;border-radius:24px;background:transparent}
+.ed-stage .av img{border-radius:24px}
+.ed-swatches{position:absolute;left:18px;top:130px;display:flex;flex-direction:column;gap:14px;z-index:3}
+.ed-swatches button{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
+.ed-swatches button.on{box-shadow:0 0 0 3px #ECEAE6,0 0 0 5px var(--ink)}
+.alt-sw{width:52px!important;height:52px!important;border-radius:14px!important}
+.opt-grid.faces button{height:76px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+.opt-grid.faces button.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}
+.av{background:#E6E0D7}
+#edFrame button{flex:none;padding:0 11px;height:30px;font-size:12px}
+.ed-panel{position:absolute;left:0;right:0;bottom:0;top:470px;background:var(--card);border-radius:30px 30px 0 0;padding:20px 20px 0;display:flex;flex-direction:column}
+.ed-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:16px}
+.ed-tabs button{height:36px;padding:0 16px;border-radius:18px;font-size:13.5px;font-weight:500;color:var(--muted);background:var(--chip);flex:none}
+.ed-tabs button.on{background:var(--ink);color:#fff}
+.slider{margin-bottom:14px}
+.slider label{display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px}
+.slider label span{color:var(--muted)}
+input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:4px;background:var(--line);border-radius:2px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.05)}
+.opt-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.opt-grid button{height:64px;border-radius:14px;background:var(--chip);font-size:11.5px;color:var(--ink2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.opt-grid button.on{background:var(--ink);color:#fff}
+.rendering .av img{filter:blur(6px) saturate(.6)!important;transition:filter .2s}
+.render-badge{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);background:rgba(255,255,255,.92);padding:10px 14px;border-radius:14px;font-size:13px;font-weight:500;display:none;z-index:4}
+.rendering .render-badge{display:block}
+
+/* ================= REEL / SWIPE ================= */
+#reel{background:#121212;color:#fff}
+.deck{position:absolute;left:12px;right:12px;top:54px;bottom:176px}
+.card{position:absolute;inset:0;border-radius:28px;overflow:hidden;background:#2a2a2a;touch-action:none;user-select:none;will-change:transform;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.card .av{position:absolute;inset:0}
+.card .photo{position:absolute;inset:0;background:#222}
+.card .photo img{width:100%;height:100%;object-fit:cover;display:block;-webkit-user-drag:none}
+.card .av[data-onme]{opacity:0;transition:opacity .3s}
+.card.show-me .av[data-onme]{opacity:1}
+.card .onme{gap:5px}
+.card .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35) 0%,transparent 22%,transparent 55%,rgba(0,0,0,.72) 100%);pointer-events:none}
+.card .ctop{position:absolute;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center}
+.card .cbot{position:absolute;left:14px;right:14px;bottom:14px}
+.card .title{font-size:21px;font-weight:600;letter-spacing:-.02em}
+.card .why{margin-top:8px;font-size:12.5px;line-height:1.45;color:rgba(255,255,255,.88);background:rgba(255,255,255,.12);backdrop-filter:blur(10px);border-radius:12px;padding:10px 12px;display:none}
+.card .why.on{display:block}
+.pieces{display:flex;gap:8px;margin-top:12px;overflow-x:auto;scrollbar-width:none}
+.piece{flex:none;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.14);backdrop-filter:blur(10px);border-radius:14px;padding:6px 10px 6px 6px;font-size:12px;color:#fff;text-align:left}
+.piece .sw{width:28px;height:28px;border-radius:9px}
+.piece .pinfo{display:none;font-size:11px;opacity:.8}
+.piece.open .pinfo{display:block}
+.stamp{position:absolute;top:70px;padding:6px 14px;border-radius:12px;font-weight:700;font-size:18px;letter-spacing:.04em;border:3px solid;opacity:0;transform:rotate(-10deg)}
+.stamp.like{left:50%;top:40%;transform:translate(-50%,-50%);color:var(--accent);border-color:var(--accent)}
+.stamp.nope{right:18px;color:#ff9b8a;border-color:#ff9b8a;transform:rotate(10deg)}
+.stamp.swap{left:18px;color:#fff;border-color:#fff}
+.reel-actions{position:absolute;left:0;right:0;bottom:100px;display:flex;justify-content:center;gap:18px;align-items:center}
+.ra{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:#262626;color:#fff}
+.ra.big{width:68px;height:68px;background:var(--accent);color:var(--accent-ink)}
+.ra small{position:absolute}
+.reel-top{position:absolute;top:0;left:0;right:0;height:54px}
+.progress{position:absolute;top:58px;left:30px;right:30px;display:flex;gap:3px;z-index:5;display:none}
+.wall{position:absolute;inset:54px 12px 100px;border-radius:28px;background:#1d1d1d;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px}
+.wall.on{display:flex}
+.wall .tg{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:18px 0 24px}
+.wall .tg .chip{background:#2c2c2c;color:#ddd}
+
+/* ================= LOOK DETAIL ================= */
+.ld-hero{position:relative;height:470px;margin:0;border-radius:0 0 32px 32px;overflow:hidden}
+.ld-hero .av{position:absolute;inset:0}
+.ld-hero .tb{position:absolute;top:54px;left:16px;right:16px;display:flex;justify-content:space-between}
+.ld-hero .occ{position:absolute;left:16px;bottom:16px}
+.ld-body{padding:20px}
+.pc{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.pc .pk{width:52px;height:52px;border-radius:14px;flex:none;display:grid;place-items:center;overflow:hidden}
+.pc .pk img{width:100%;height:100%;object-fit:cover}
+.pc .nm{font-size:14px;font-weight:500}
+.pc .br{font-size:12px;color:var(--muted);margin-top:2px}
+.pc .pr{margin-left:auto;font-size:13px;color:var(--ink2)}
+.suggest{margin-top:16px;background:var(--sage-soft);border-radius:var(--r-md);padding:14px;display:flex;align-items:center;gap:12px;width:100%;text-align:left}
+.cta-bar{position:absolute;left:0;right:0;bottom:0;padding:14px 20px 32px;background:linear-gradient(transparent,var(--bg) 30%);display:flex;gap:10px;z-index:10}
+
+/* ================= SHARE ================= */
+.preview-card{border-radius:22px;overflow:hidden;background:var(--bg);box-shadow:var(--shadow);margin:4px auto 0;width:236px}
+.preview-card .av{aspect-ratio:3/4}
+.preview-card .pv{padding:12px 14px 14px}
+.preview-card .pv b{font-size:14px;font-weight:600;display:block;line-height:1.35}
+.preview-card .pv span{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:4px;margin-top:6px}
+.note-opts button{display:block;width:100%;text-align:left;padding:13px 14px;border-radius:14px;background:var(--chip);margin-bottom:8px;font-size:14px}
+.note-opts button.on{background:var(--ink);color:#fff}
+textarea{width:100%;min-height:76px;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;resize:none;font-size:14px;outline:none;background:var(--card)}
+textarea:focus{border-color:var(--ink)}
+.sys-share{background:#F2F2F4}
+.sys-share .apps{display:flex;gap:16px;overflow-x:auto;padding:6px 0 16px;scrollbar-width:none}
+.sys-share .app{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:#333;flex:none;width:62px}
+.sys-share .app i{width:56px;height:56px;border-radius:15px;display:grid;place-items:center;font-style:normal;color:#fff;font-weight:700;font-size:18px}
+.sys-share .people{display:flex;gap:16px;padding:4px 0 14px;border-bottom:1px solid #ddd;margin-bottom:12px}
+.sys-share .person{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;width:62px}
+.sys-share .person .pp{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-weight:600;position:relative}
+.sys-share .person .pp::after{content:"";position:absolute;right:-2px;bottom:-2px;width:20px;height:20px;border-radius:50%;background:#25D366;border:2px solid #F2F2F4}
+.sys-share .person.on .pp{box-shadow:0 0 0 3px #F2F2F4,0 0 0 5px var(--ink)}
+.sent-state{text-align:center;padding:24px 10px 6px}
+.sent-state .ok{width:64px;height:64px;border-radius:50%;background:var(--accent);display:grid;place-items:center;margin:0 auto 14px}
+
+/* friend web view */
+#friend{background:#fff}
+.fw-url{margin:52px 16px 0;height:36px;border-radius:12px;background:#F1F1F1;display:flex;align-items:center;justify-content:center;font-size:12.5px;color:#666;gap:6px}
+.fw-card{margin:14px 16px 0;border-radius:24px;overflow:hidden;position:relative;height:440px}
+.fw-card .av{position:absolute;inset:0}
+.fw-acts{padding:16px;display:flex;flex-direction:column;gap:10px}
+
+/* ================= INSTA IMPORT ================= */
+#insta{background:#000;color:#fff}
+.ig-reel{position:absolute;inset:0;background:url(assets/gen/person-tryon.png) center 20%/cover}
+.ig-reel::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),transparent 25%,transparent 60%,rgba(0,0,0,.75))}
+.ig-reel .ghost-person{display:none}
+.ig-side{position:absolute;right:12px;bottom:150px;display:flex;flex-direction:column;gap:20px;align-items:center;z-index:2;font-size:11px}
+.ig-side button{display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff}
+.ig-cap{position:absolute;left:14px;right:70px;bottom:46px;z-index:2;font-size:13px;line-height:1.45}
+.ig-cap b{font-weight:600}
+.ig-top{position:absolute;top:56px;left:16px;right:16px;display:flex;justify-content:space-between;z-index:2;font-weight:600;font-size:18px}
+.dm-share .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 8px;margin-bottom:14px}
+.dm-share .grid div{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:#333}
+.dm-share .grid i{width:56px;height:56px;border-radius:50%;background:#EEE;display:grid;place-items:center;font-style:normal;font-weight:600;color:#555}
+.dm-share .apps-row{display:flex;gap:14px;border-top:1px solid #eee;padding-top:14px}
+.dm-share .apps-row button{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;width:62px;color:#333}
+.dm-share .apps-row i{width:52px;height:52px;border-radius:50%;background:#EEE;display:grid;place-items:center;font-style:normal}
+.dm-share .apps-row .glance i{background:var(--ink);color:var(--accent);font-weight:700}
+.dm-share .apps-row .glance{position:relative}
+.dm-share .apps-row .glance::before{content:"";position:absolute;inset:-6px -2px auto;height:70px;border-radius:16px;box-shadow:0 0 0 2px var(--accent);animation:pulse2 1.6s infinite}
+@keyframes pulse2{50%{opacity:.3}}
+
+#import{background:var(--bg)}
+.steps{padding:6px 20px 0}
+.step{display:flex;gap:12px;align-items:center;padding:12px 0;font-size:14px;color:var(--faint);transition:color .3s}
+.step .dot{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;flex:none;transition:.3s}
+.step.done{color:var(--ink)}
+.step.done .dot{background:var(--ink);border-color:var(--ink);color:#fff}
+.step.doing{color:var(--ink)}
+.step.doing .dot{border-color:var(--ink);border-top-color:transparent;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.imp-compare{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 20px}
+.imp-compare .box{border-radius:20px;overflow:hidden;position:relative;height:250px}
+.imp-compare .box .av{position:absolute;inset:0}
+.imp-compare .box .lab{position:absolute;left:8px;top:8px}
+.imp-compare .src{background:#222}
+.imp-compare .src .photo{position:absolute;inset:0;background:url(assets/gen/person-tryon.png) center 20%/cover}
+.imp-result{opacity:0;transform:translateY(10px);transition:.4s}
+.imp-result.on{opacity:1;transform:none}
+
+/* ================= CO-STYLING COMPARISON ================= */
+#compare{background:#E6E3DD}
+.cmp-top{position:absolute;top:54px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;z-index:6;transition:opacity .25s}
+.cmp-stage{position:absolute;left:10px;right:10px;top:104px;height:440px;border-radius:26px;overflow:hidden;background:#cfc8bd}
+.half{position:absolute;top:0;bottom:0;width:50%;overflow:hidden}
+.half.l{left:0}.half.r{right:0}
+.half .av{position:absolute;top:0;bottom:0;width:200%;}
+.half.l .av{left:-50%}
+.half.r .av{left:-50%}
+.half .lab{position:absolute;top:12px;left:10px;z-index:3}
+.half.r .lab{left:auto;right:10px}
+.half .tap{position:absolute;inset:0;z-index:2}
+.fnote{position:absolute;right:10px;bottom:12px;left:10px;background:rgba(255,255,255,.93);border-radius:14px;padding:9px 11px;font-size:12px;line-height:1.35;z-index:3}
+.fnote b{font-weight:600}
+.join{position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#fff;z-index:4}
+.join .handle{position:absolute;top:50%;left:50%;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.2);display:grid;place-items:center;cursor:ew-resize;touch-action:none}
+.cmp-stage.slider .half.l{width:100%}
+.cmp-stage.slider .half.l .av{width:100%;left:0}
+.cmp-stage.slider .half.r{width:100%;clip-path:inset(0 0 0 var(--cut,50%))}
+.cmp-stage.slider .half.r .av{width:100%;left:0}
+.cmp-stage.slider .fnote{display:none}
+.strip{position:absolute;left:10px;right:10px;top:554px;display:flex;gap:6px;flex-wrap:wrap;transition:opacity .25s}
+.strip .chip{background:var(--card);font-size:12px}
+.strip .chip s{color:var(--muted);text-decoration:none}
+.cmp-actions{position:absolute;left:16px;right:16px;bottom:32px;display:flex;gap:8px;transition:opacity .25s}
+.cmp-actions .btn{height:52px;font-size:14px}
+.chrome-off .cmp-top,.chrome-off .strip,.chrome-off .cmp-actions,.chrome-off .half .lab,.chrome-off .fnote,.chrome-off .join{opacity:0;pointer-events:none}
+.chrome-off .cmp-stage{top:10px;height:800px;left:0;right:0;border-radius:0;transition:.3s}
+.cmp-stage{transition:.3s}
+.blend-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.blend-row .nm{flex:1;font-size:14px}
+.blend-row .seg{width:150px}
+.blend-row .seg button{height:32px;font-size:12px}
+.undo-chip{position:absolute;left:50%;top:560px;transform:translateX(-50%);z-index:8;display:none}
+.undo-chip.on{display:inline-flex}
+</style>
+</head>
+<body>
+
+<!-- ============ side navigator ============ -->
+<aside class="nav">
+  <h1>Glance<br>AI Stylist</h1>
+  <p>Clickable prototype. Swipe, tap and long-press inside the phone; or jump to a screen here.</p>
+  <div class="grp">Lock screen</div>
+  <button data-go="lock"><i>01</i>Avatar + product card</button>
+  <div class="grp">App · nav bar</div>
+  <button data-go="home"><i>02</i>Home</button>
+  <button data-go="search"><i>03</i>Search</button>
+  <button data-go="reel"><i>04</i>Reel</button>
+  <button data-go="wishlist"><i>05</i>Wishlist</button>
+  <button data-go="cart"><i>06</i>Cart</button>
+  <div class="grp">Profile</div>
+  <button data-go="profile"><i>07</i>Profile</button>
+  <button data-go="editor"><i>08</i>Edit avatar</button>
+  <div class="grp">Flows</div>
+  <button data-go="detail"><i>09</i>Look detail</button>
+  <button data-go="insta"><i>10</i>Insta reel → Glance</button>
+  <button data-go="share"><i>11</i>Ask a friend (share)</button>
+  <button data-go="friend"><i>12</i>Friend's web view</button>
+  <button data-go="compare"><i>13</i>Co-styling compare</button>
+  <div class="note">Avatars: your character art, one render per look. Products: packshots cropped from the reference shots. Brand names are placeholders.</div>
+</aside>
+
+<!-- ============ phone ============ -->
+<div class="phone">
+<div class="screenwrap" id="app">
+  <div class="island"></div>
+  <div class="status" id="status"><span>9:41</span><span class="sig">
+    <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".4"/></svg>
+    <span style="font-size:13px">5G</span>
+    <svg width="26" height="12" viewBox="0 0 26 12" fill="none"><rect x=".5" y=".5" width="22" height="11" rx="3.5" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="18" height="8" rx="2" fill="currentColor"/><rect x="24" y="4" width="1.5" height="4" rx=".75" fill="currentColor" opacity=".5"/></svg>
+  </span></div>
+  <div class="homebar" id="homebar"></div>
+
+  <!-- ======================= 01 LOCK ======================= -->
+  <section class="screen" id="lock" data-light>
+    <div class="lk-head">
+      <svg width="18" height="22" viewBox="0 0 18 22" fill="#fff" style="margin:0 auto"><path d="M3 9V6a6 6 0 1 1 12 0v3h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h1Zm2 0h8V6a4 4 0 1 0-8 0v3Z"/></svg>
+      <div class="date">Friday, November 27</div>
+      <div class="time">9:41</div>
+    </div>
+    <div class="widget" id="widget">
+      <div class="track" id="lkTrack"></div>
+      <div class="glance-mark">glance</div>
+      <div class="cap">
+        <div class="occ" id="lkOcc">For Saturday's brunch.</div>
+        <div class="hint">Swipe for two more.</div>
+        <div class="dots" id="lkDots"><i class="on"></i><i></i><i></i></div>
+      </div>
+      <div class="press-ring"></div>
+    </div>
+    <!-- product card under the avatar (Figma 13-217) -->
+    <div class="prodcard lk-prod" id="lkProd"></div>
+    <div class="lk-foot">
+      <div class="lk-round"><svg width="18" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M8 2h8v5l-2 3v12h-4V10L8 7z"/></svg></div>
+      <div class="lk-round"><svg width="22" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9Zm3 5a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z"/></svg></div>
+      <div class="swipe">Swipe up to unlock</div>
+    </div>
+  </section>
+
+  <!-- ======================= 02 HOME ======================= -->
+  <section class="screen" id="home">
+    <div class="scroll">
+      <!-- header: menu · bag (ref layout) -->
+      <div class="h-top">
+        <button class="rbtn" data-go="profile" aria-label="Menu and profile"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <span class="wordmark">glance</span>
+        <button class="rbtn" data-go="cart" aria-label="Cart"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><em id="homeCartBadge"></em></button>
+      </div>
+      <div class="h-search">
+        <button class="sfield" data-go="search"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>what are you looking for?</button>
+        <button class="sfilter" data-go="search" aria-label="Filters"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+      </div>
+
+      <!-- offer banners -->
+      <div class="banners" id="banners">
+        <div class="ban lime">
+          <span class="tag">Limited offer</span>
+          <h3>First try-on order?<br>Enjoy flat 20% off</h3>
+          <button class="go" data-go="detail">Try it on me <i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 17 17 7M8 7h9v9"/></svg></i></button>
+          <img class="fig" src="assets/gen/cut-pink.png" alt="">
+        </div>
+        <div class="ban dark">
+          <span class="tag light">Shop together</span>
+          <h3>₹200 off when a<br>friend styles you</h3>
+          <button class="go light" data-go="share">Ask someone <i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 17 17 7M8 7h9v9"/></svg></i></button>
+          <div class="arch av f-tq lk-2"><img src="assets/gen/av-knit.png" alt=""></div>
+        </div>
+        <div class="ban sand">
+          <span class="tag">The knit edit</span>
+          <h3>20% off knitwear,<br>shown on you</h3>
+          <button class="go" data-act="cat" data-k="Top">Shop knits <i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 17 17 7M8 7h9v9"/></svg></i></button>
+          <div class="arch" style="background-image:url(assets/gen/b-knits.png)"></div>
+        </div>
+      </div>
+      <div class="ban-dots" id="banDots"><i class="on"></i><i></i><i></i></div>
+
+      <!-- categories -->
+      <div class="sec">
+        <div class="sec-h"><h4>Categories</h4><button data-go="search">See all</button></div>
+        <div class="catrow">
+          <button class="cat" data-act="cat" data-k="Outer">Outer-<br>wear<span class="ci" style="background-image:url(assets/gen/p-puffer.png)"></span></button>
+          <button class="cat" data-act="cat" data-k="Top">Tops &amp;<br>knits<span class="ci" style="background-image:url(assets/gen/p-offshoulder.png)"></span></button>
+          <button class="cat" data-act="cat" data-k="Shoes">Foot-<br>wear<span class="ci" style="background-image:url(assets/gen/p-kneeboots.png)"></span></button>
+          <button class="cat" data-act="cat" data-k="Bag">Bags<span class="ci" style="background-image:url(assets/gen/p-creambag.png)"></span></button>
+        </div>
+      </div>
+
+      <!-- her avatar: compact strip (the big version lives on the lock screen) -->
+      <div class="sec">
+        <button class="onyou" data-go="detail">
+          <div class="av f-tq lk-1"><img src="assets/gen/av-room.png" alt="Your avatar in the brunch look"></div>
+          <div class="oy-body">
+            <span class="chip accent" style="height:24px;font-size:11px;padding:0 9px">Brunch · Sat</span>
+            <b>On you today</b>
+            <span class="small muted">Sage puffer, pleated mini</span>
+            <div class="oy-pieces" id="homeProd"></div>
+          </div>
+          <span class="oy-go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+        </button>
+      </div>
+
+      <div class="sec">
+        <div class="sec-h"><h4>New arrivals</h4><button data-go="search">See all</button></div>
+        <div class="pgrid" id="homeGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= SEARCH ======================= -->
+  <section class="screen" id="search">
+    <div style="padding:58px 20px 0">
+      <div class="h-l" style="margin-bottom:12px">Search</div>
+      <label class="searchbar live"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" placeholder="Search pieces, colours, occasions" autocomplete="off">
+        <button class="iconbtn flat" data-go="insta" title="Paste a reel link" style="width:30px;height:30px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></button></label>
+      <div class="cat-tabs" id="cats"></div>
+    </div>
+    <div class="scroll" style="padding:4px 20px 110px">
+      <div id="qHints" class="row" style="flex-wrap:wrap;gap:6px;margin:4px 0 14px"></div>
+      <div class="small muted" id="qCount" style="margin-bottom:10px"></div>
+      <div class="pgrid" id="searchGrid"></div>
+    </div>
+  </section>
+
+  <!-- ======================= WISHLIST ======================= -->
+  <section class="screen" id="wishlist">
+    <div style="padding:58px 20px 6px;display:flex;justify-content:space-between;align-items:center">
+      <div class="h-l">Wishlist <span class="muted" id="wishCount"></span></div>
+      <div class="seg" id="wishSeg" style="width:170px"><button class="on" data-w="pieces">Pieces</button><button data-w="looks">Looks</button></div>
+    </div>
+    <div class="scroll" style="padding:10px 20px 110px">
+      <div class="pgrid" id="wishGrid"></div>
+      <div id="wishLooks" class="looks-grid" style="display:none"></div>
+      <div class="empty" id="wishEmpty"><div class="h-l">Nothing saved yet</div><div class="small muted" style="margin:6px 0 16px">Tap ♡ on any piece, or swipe up in the reel.</div><button class="btn primary sm" style="width:auto;padding:0 22px" data-go="reel">Open the reel</button></div>
+    </div>
+  </section>
+
+  <!-- ======================= CART ======================= -->
+  <section class="screen" id="cart">
+    <div style="padding:58px 20px 6px;display:flex;justify-content:space-between;align-items:baseline">
+      <div class="h-l">Cart <span class="muted small" id="cartCount"></span></div>
+    </div>
+    <div class="scroll" style="padding:8px 20px 250px">
+      <div class="cart-row addr"><svg width="18" height="18" viewBox="0 0 24 24" fill="#C9C5BD"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg><span style="flex:1">Indiranagar, Bengaluru</span><span class="small muted">Thu–Fri</span></div>
+      <div id="cartList"></div>
+      <button class="cart-row onme" id="cartOnMe" data-go="detail">
+        <div class="av f-hs lk-1" style="width:44px;height:44px;border-radius:12px;flex:none"><img src="assets/gen/av-room.png" alt=""></div>
+        <span style="flex:1;text-align:left"><b style="font-weight:600;font-size:14px">See the whole cart on me</b><div class="small muted">Check it works together before you pay</div></span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+      <div class="empty" id="cartEmpty"><div class="h-l">Your cart is empty</div><div class="small muted" style="margin:6px 0 16px">Add pieces from a look or your wishlist.</div><button class="btn primary sm" style="width:auto;padding:0 22px" data-go="wishlist">Go to wishlist</button></div>
+    </div>
+    <div class="paybar" id="payBar">
+      <div class="cart-row" style="margin:0 0 10px"><span style="flex:1">Payment by UPI</span><span class="small muted">change</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+      <button class="btn primary pay" id="payBtn"><span>Pay</span><span id="payTotal"></span></button>
+    </div>
+  </section>
+
+  <!-- ======================= PROFILE ======================= -->
+  <section class="screen" id="profile">
+    <div class="topbar">
+      <button class="iconbtn flat" data-back aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+      <h2>Profile</h2><button class="iconbtn flat" aria-label="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+    </div>
+    <div class="scroll" style="padding:0 20px 120px">
+      <div class="pf-card">
+        <div class="av f-tq" style="position:absolute;inset:0"><img src="assets/gen/av-knit.png" alt="Your avatar"></div>
+        <div class="pf-info"><div><b>Ananya</b><div class="small" style="opacity:.8">Avatar updated Nov 21 · size S / 28</div></div>
+          <button class="btn sm" style="width:auto;padding:0 16px;background:#fff;color:var(--ink);white-space:nowrap;flex:none" data-edit="body">Edit avatar</button></div>
+      </div>
+      <div class="sec-h" style="margin-top:22px"><h4>Avatar</h4></div>
+      <div class="pf-list">
+        <button data-edit="body"><i>👤</i><span>Body shape<small>Height 163 cm · curvier waist-to-hip</small></span><b>›</b></button>
+        <button data-edit="face"><i>🙂</i><span>Face &amp; expressions<small>4 expressions from your selfies</small></span><b>›</b></button>
+        <button data-edit="hair"><i>💇</i><span>Hair<small>Long, straight, dark brown</small></span><b>›</b></button>
+        <button data-edit="skin"><i>🎨</i><span>Skin tone<small>Warm undertone</small></span><b>›</b></button>
+        <button data-edit="size"><i>📏</i><span>My sizes<small>Tops S · bottoms 28 · shoes 38</small></span><b>›</b></button>
+        <button id="pfFraming"><i>🔒</i><span>Lock screen framing<small id="pfFrameTxt">Three-quarter (default)</small></span><b>›</b></button>
+        <button data-edit="face"><i>📸</i><span>Re-match from selfies<small>If your avatar doesn't feel like you</small></span><b>›</b></button>
+      </div>
+      <div class="sec-h" style="margin-top:22px"><h4>Account</h4></div>
+      <div class="pf-list">
+        <button data-go="cart"><i>📦</i><span>Orders<small>1 on its way</small></span><b>›</b></button>
+        <button data-go="wishlist"><i>♡</i><span>Wishlist &amp; saved looks</span><b>›</b></button>
+        <button><i>🛡️</i><span>Who sees my avatar<small>Only people you send a look to</small></span><b>›</b></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= 03 EDITOR ======================= -->
+  <section class="screen" id="editor">
+    <div class="topbar" style="position:absolute;left:0;right:0;z-index:5">
+      <button class="iconbtn flat" data-back aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+      <h2>Tune my avatar</h2>
+      <button class="small" style="font-weight:600" id="edUndo">Reset</button>
+    </div>
+    <div class="ed-stage" id="edStage">
+      <div class="ed-swatches" id="edSw"></div>
+      <div class="av f-fb" id="edAv"><img src="assets/avatar-room.png" alt="Your avatar"></div>
+      <button class="hotspot" style="left:60%;top:38%" data-part="hair" aria-label="Hair"></button>
+      <button class="hotspot" style="left:64%;top:52%" data-part="face" aria-label="Face"></button>
+      <button class="hotspot" style="left:57%;top:76%" data-part="body" aria-label="Body"></button>
+      <div class="render-badge">Re-rendering your avatar…</div>
+      <div style="position:absolute;right:20px;top:110px;z-index:3"><div class="seg" id="edFrame" style="background:rgba(255,255,255,.7);backdrop-filter:blur(8px)">
+        <button data-f="hs">Head</button><button data-f="tq">¾</button><button data-f="fb" class="on">Full</button></div></div>
+    </div>
+    <div class="ed-panel">
+      <div class="ed-tabs" id="edTabs">
+        <button data-t="body" class="on">Body</button><button data-t="face">Face</button><button data-t="hair">Hair</button><button data-t="skin">Skin</button><button data-t="size">My size</button>
+      </div>
+      <div id="edPane" style="flex:1;overflow-y:auto;scrollbar-width:none"></div>
+      <div style="padding:10px 0 30px"><button class="btn primary" id="edSave">Save &amp; re-render looks</button></div>
+    </div>
+  </section>
+
+  <!-- ======================= 04 REEL ======================= -->
+  <section class="screen" id="reel" data-light>
+    <div class="deck" id="deck"></div>
+    <div class="wall" id="wall">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.6"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>
+      <div class="h-l" style="margin-top:16px">Enough for today.</div>
+      <div class="small" style="color:#aaa;margin-top:6px;line-height:1.5">Your taste is learning. Here's what it picked up:</div>
+      <div class="tg" id="learned"></div>
+      <button class="btn sm" style="background:#fff;color:#111;width:auto;padding:0 22px" data-go="home">Back to home</button>
+    </div>
+    <div class="reel-top" style="position:absolute;top:54px;left:24px;right:24px;height:auto;z-index:6;display:flex;justify-content:space-between;pointer-events:none">
+    </div>
+    <div class="reel-actions">
+      <button class="ra" id="bNope" aria-label="Not for me"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <button class="ra big" id="bLike" aria-label="Save to taste"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.5-9.3C1.2 8.4 3.3 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.7 0 5.8 3.9 4.5 7.2C19.5 16.4 12 21 12 21Z"/></svg></button>
+      <button class="ra" id="bSwap" aria-label="Swap one piece"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>
+    </div>
+  </section>
+
+  <!-- ======================= 05 LOOK DETAIL ======================= -->
+  <section class="screen" id="detail">
+    <div class="scroll" style="padding-bottom:120px">
+      <div class="ld-hero">
+        <div class="av f-tq lk-1" id="ldAv"><img src="assets/avatar-room.png" alt="Your avatar in this look"></div>
+        <div class="tb">
+          <button class="iconbtn" data-back aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+          <button class="iconbtn" aria-label="Save" id="ldSave"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20s-7-4.3-8.8-8.6C2 8.3 4 5 7.3 5c1.9 0 3.4 1 4.7 2.8C13.3 6 14.8 5 16.7 5 20 5 22 8.3 20.8 11.4 19 15.7 12 20 12 20Z"/></svg></button>
+        </div>
+        <div class="occ"><span class="chip accent" id="ldOcc">For Saturday's wedding</span></div>
+      </div>
+      <div class="ld-body">
+        <div class="row" style="justify-content:space-between;align-items:flex-end">
+          <div><div class="small muted">Look 1 of 3</div><div class="h-l" style="margin-top:2px" id="ldTitle">Sage puffer, ivory slip</div></div>
+          <button class="chip" id="ldSwapAll"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>Swap a piece</button>
+        </div>
+        <div style="margin-top:8px" id="ldPieces"></div>
+        <button class="suggest" data-go="compare" id="ldSuggest">
+          <div class="pp" style="width:40px;height:40px;border-radius:50%;background:#E8D9CC;display:grid;place-items:center;font-weight:600;color:#7a5a44;flex:none">P</div>
+          <div style="flex:1"><div style="font-weight:600;font-size:14px">Priya suggested a change</div><div class="small" style="color:#5d6a52">2 pieces · see it on you</div></div>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="cta-bar">
+      <button class="btn soft" style="flex:1" id="ldSize">Try with my size</button>
+      <button class="btn primary" style="flex:1.2" data-go="share">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg>Ask someone</button>
+    </div>
+  </section>
+
+  <!-- ======================= 07 SHARE (sender preview) ======================= -->
+  <section class="screen" id="share">
+    <div class="topbar">
+      <button class="iconbtn flat" data-back aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+      <h2>Ask someone</h2><span style="width:40px"></span>
+    </div>
+    <div class="scroll" style="padding:4px 20px 140px">
+      <div class="small muted" style="text-align:center;margin-bottom:12px">This is exactly what they'll see</div>
+      <div class="preview-card">
+        <div class="av f-tq lk-2"><img src="assets/avatar-room.png" alt=""></div>
+        <div class="pv"><b id="noteText">For Rhea's farewell. Honest take?</b>
+          <span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>glance.style/l/8f2k · no app needed</span></div>
+      </div>
+      <button class="chip" style="margin:16px auto 0;display:flex" id="editNote"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/></svg>Edit the note</button>
+      <div class="sec-h" style="margin-top:26px"><h4>Recent</h4></div>
+      <button class="reply-card" id="askPriya">
+        <div class="pp">P</div>
+        <div style="flex:1"><div style="font-weight:600;font-size:14px">Ask Priya back</div><div class="small muted">She styled your Nov 21 look</div></div>
+        <span class="chip accent">Ask</span>
+      </button>
+      <button class="small muted" style="display:block;margin:16px auto 0;text-decoration:underline" data-go="friend">Preview what Priya sees →</button>
+    </div>
+    <div class="cta-bar"><button class="btn primary" id="sendBtn">Send</button></div>
+  </section>
+
+  <!-- ======================= 08 FRIEND WEB VIEW ======================= -->
+  <section class="screen" id="friend">
+    <div class="fw-url"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M6 10V7a6 6 0 1 1 12 0v3h1v12H5V10h1Zm2 0h8V7a4 4 0 1 0-8 0v3Z"/></svg>glance.style/l/8f2k</div>
+    <div style="padding:14px 18px 0" class="row"><div class="pp" style="width:34px;height:34px;border-radius:50%;background:var(--chip);display:grid;place-items:center;font-weight:600;font-size:13px">A</div><div><div style="font-size:14px;font-weight:600">For Rhea's farewell. Honest take?</div><div class="small muted">Ananya · sent via WhatsApp</div></div></div>
+    <div class="fw-card"><div class="av f-tq lk-2"><img src="assets/avatar-room.png" alt=""></div>
+      <div style="position:absolute;left:12px;right:12px;bottom:12px;background:rgba(255,255,255,.94);border-radius:14px;padding:10px 12px;font-size:12.5px;display:none" id="staleNote">She's updated this look. <b style="text-decoration:underline">See the new version.</b></div>
+    </div>
+    <div class="fw-acts">
+      <button class="btn primary sm" data-friend="great">Looks great</button>
+      <div class="row"><button class="btn soft sm" data-friend="diff">Try a different one</button><button class="btn soft sm" data-friend="swap">Swap one piece</button></div>
+      <button class="small muted" id="toggleStale" style="margin-top:2px">Simulate: she changed the look since</button>
+    </div>
+  </section>
+
+  <!-- ======================= 06 INSTA ======================= -->
+  <section class="screen" id="insta" data-light>
+    <div class="ig-reel"><div class="ghost-person"></div></div>
+    <div class="ig-top"><span>Reels</span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9Z"/><circle cx="12" cy="12.5" r="4"/></svg></div>
+    <div class="ig-side">
+      <button><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M12 20s-7-4.3-8.8-8.6C2 8.3 4 5 7.3 5c1.9 0 3.4 1 4.7 2.8C13.3 6 14.8 5 16.7 5 20 5 22 8.3 20.8 11.4 19 15.7 12 20 12 20Z"/></svg>48.2K</button>
+      <button><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg>312</button>
+      <button id="igShare"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg>Share</button>
+    </div>
+    <div class="ig-cap"><b>@creator</b> cream knit + charcoal pleats, my go-to 🤍 <span style="opacity:.7">#ootd</span></div>
+    <div style="position:absolute;left:0;right:0;top:46%;text-align:center;z-index:3;pointer-events:none"><span class="chip dark" id="igHint">Tap Share → Glance</span></div>
+  </section>
+
+  <!-- ======================= 06b IMPORT ======================= -->
+  <section class="screen" id="import">
+    <div class="topbar">
+      <button class="iconbtn flat" data-go="home" aria-label="Close"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <h2>From a reel</h2><span style="width:40px"></span>
+    </div>
+    <div class="scroll" style="padding-bottom:130px">
+      <div class="imp-compare">
+        <div class="box src"><div class="photo"></div><span class="chip dark lab">The reel</span></div>
+        <div class="box"><div class="av f-tq lk-2" id="impAv" style="opacity:.15;transition:opacity .6s"><img src="assets/avatar-room.png" alt=""></div><span class="chip accent lab">On you</span></div>
+      </div>
+      <div class="steps" id="impSteps">
+        <div class="step"><span class="dot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="m5 12 5 5 9-10"/></svg></span>Reading the reel</div>
+        <div class="step"><span class="dot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="m5 12 5 5 9-10"/></svg></span>Found 3 pieces</div>
+        <div class="step"><span class="dot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="m5 12 5 5 9-10"/></svg></span>Matching in your size</div>
+        <div class="step"><span class="dot"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="m5 12 5 5 9-10"/></svg></span>Dressing your avatar</div>
+      </div>
+      <div class="imp-result" id="impResult" style="padding:6px 20px 0">
+        <div class="sec-h" style="margin-top:8px"><h4>Closest matches</h4><span class="small muted">3 pieces</span></div>
+        <div id="impPieces"></div>
+      </div>
+    </div>
+    <div class="cta-bar imp-result" id="impCta">
+      <button class="btn soft" style="flex:1" id="impReel">Add to my reel</button>
+      <button class="btn primary" style="flex:1" data-go="detail">Open look</button>
+    </div>
+  </section>
+
+  <!-- ======================= 09 COMPARE ======================= -->
+  <section class="screen" id="compare">
+    <div class="cmp-top">
+      <button class="iconbtn" data-back aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+      <div class="seg" id="cmpMode" style="width:180px;background:rgba(255,255,255,.6)"><button class="on" data-m="split">Side by side</button><button data-m="slider">Slider</button></div>
+      <button class="iconbtn" id="rerender" aria-label="Re-render poses" title="Re-render"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+    </div>
+    <div class="cmp-stage" id="cmpStage">
+      <div class="half l"><div class="av f-fb lk-2" id="cmpL"><img src="assets/avatar-room.png" alt="Your pick"></div><span class="chip ghost lab">Your pick</span><div class="tap" data-side="yours"></div></div>
+      <div class="half r"><div class="av f-fb lk-4" id="cmpR"><img src="assets/avatar-room.png" alt="Priya's suggestion"></div><span class="chip accent lab">Priya's suggestion</span><div class="tap" data-side="hers"></div>
+        <div class="fnote" style="left:12px"><b>Priya:</b> it's a farewell, not an exam. Go pink + boots 😄</div></div>
+      <div class="join" id="join"><div class="handle"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></div></div>
+    </div>
+    <div class="strip" id="strip"></div>
+    <span class="chip dark undo-chip" id="undoChip">You had: your original · <b style="color:var(--accent);margin-left:4px;cursor:pointer" id="undoBtn">Undo</b></span>
+    <div class="cmp-actions">
+      <button class="btn soft" id="keepYours">Keep yours</button>
+      <button class="btn line" id="blendBtn">Blend</button>
+      <button class="btn primary" id="useHers">Use hers</button>
+    </div>
+  </section>
+
+  <!-- ======================= SHEETS ======================= -->
+  <!-- ======================= GLOBAL NAV ======================= -->
+  <nav class="tabbar" id="tabbar">
+    <button data-go="home" aria-label="Home"><span class="ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg></span><span class="lbl">Home</span></button>
+    <button data-go="search" aria-label="Search"><span class="ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span class="lbl">Search</span></button>
+    <button data-go="reel" aria-label="Reel"><span class="ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="M2.5 6.5v11M21.5 6.5v11"/></svg></span><span class="lbl">Reel</span></button>
+    <button data-go="wishlist" aria-label="Wishlist"><span class="ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20s-7-4.3-8.8-8.6C2 8.3 4 5 7.3 5c1.9 0 3.4 1 4.7 2.8C13.3 6 14.8 5 16.7 5 20 5 22 8.3 20.8 11.4 19 15.7 12 20 12 20Z"/></svg></span><em id="wishBadge"></em><span class="lbl">Wishlist</span></button>
+    <button data-go="cart" aria-label="Cart"><span class="ic"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></span><em id="cartBadge"></em><span class="lbl">Cart</span></button>
+  </nav>
+
+  <div class="scrim" id="scrim"></div>
+
+  <div class="sheet" id="shProd">
+    <div class="grab"></div>
+    <div class="row" style="align-items:flex-start;gap:14px">
+      <div id="pvImg" style="width:120px;height:120px;border-radius:18px;background:#EEECE8 center/cover;flex:none"></div>
+      <div style="flex:1;padding-top:4px"><div class="small muted" id="pvBrand"></div><h3 id="pvName" style="margin:2px 0 6px"></h3><div id="pvPrice" style="font-weight:600"></div>
+        <div class="small muted" style="margin-top:6px">Sizes S–L · free returns if you tried it on you first</div></div>
+    </div>
+    <div class="row" style="gap:8px;margin-top:16px">
+      <button class="btn line sm" style="flex:1" id="pvTry">See it on me</button>
+      <button class="iconbtn" id="pvWish" style="width:42px;height:42px;flex:none" aria-label="Wishlist"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20s-7-4.3-8.8-8.6C2 8.3 4 5 7.3 5c1.9 0 3.4 1 4.7 2.8C13.3 6 14.8 5 16.7 5 20 5 22 8.3 20.8 11.4 19 15.7 12 20 12 20Z"/></svg></button>
+    </div>
+    <button class="btn primary" style="margin-top:10px" id="pvCart">Add to cart</button>
+  </div>
+
+  <div class="sheet" id="shLock">
+    <div class="grab"></div>
+    <h3>This widget</h3><div class="sub">Only you see these options.</div>
+    <div class="small muted" style="margin-bottom:8px">Framing</div>
+    <div class="seg" id="lkFrame"><button data-f="hs">Head &amp; shoulders</button><button data-f="tq" class="on">Three-quarter</button><button data-f="fb">Full body</button></div>
+    <div class="small muted" style="margin:8px 2px 14px" id="fbNote">Head &amp; shoulders is safest when people are around.</div>
+    <button class="list-btn" id="dismissOcc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg>Dismiss this occasion</button>
+    <button class="list-btn" data-close>Done</button>
+  </div>
+
+  <div class="sheet" id="shSwap">
+    <div class="grab"></div>
+    <h3>Swap one piece</h3><div class="sub" id="swapSub">Pick the piece to change. Everything else stays.</div>
+    <div class="ed-tabs" id="swapParts"></div>
+    <div id="swapAlts"></div>
+    <div style="margin-top:14px"><button class="btn primary" id="swapApply">See it on me</button></div>
+  </div>
+
+  <div class="sheet" id="shNote">
+    <div class="grab"></div>
+    <h3>Edit the note</h3><div class="sub">Pick one or write your own.</div>
+    <div class="note-opts" id="noteOpts">
+      <button class="on">For Rhea's farewell. Honest take?</button>
+      <button>Too much for a farewell? Be brutal.</button>
+      <button>Would you swap anything?</button>
+    </div>
+    <textarea id="noteFree" placeholder="Or write your own…"></textarea>
+    <div style="margin-top:14px"><button class="btn primary" id="noteDone">Use this note</button></div>
+  </div>
+
+  <div class="sheet sys-share" id="shSys">
+    <div class="grab" style="background:#ccc"></div>
+    <div class="row" style="margin-bottom:14px"><div class="av f-hs lk-2" style="width:44px;height:44px;border-radius:10px"><img src="assets/avatar-room.png" alt=""></div><div><div style="font-size:14px;font-weight:600">Your look · Glance</div><div class="small muted">glance.style/l/8f2k</div></div></div>
+    <div class="people" id="sysPeople">
+      <button class="person" data-p="Priya"><span class="pp" style="background:#E8D9CC;color:#7a5a44">P</span>Priya</button>
+      <button class="person" data-p="Rhea"><span class="pp" style="background:#D9E3EC;color:#44607a">R</span>Rhea</button>
+      <button class="person" data-p="Mum"><span class="pp" style="background:#E6E0EE;color:#5f4a7a">M</span>Mum</button>
+      <button class="person" data-p="Girls ✨"><span class="pp" style="background:#EDE6D2;color:#7a6a3a">G</span>Girls ✨</button>
+    </div>
+    <div class="apps">
+      <div class="app"><i style="background:#25D366">W</i>WhatsApp</div>
+      <div class="app"><i style="background:#888">✉</i>Messages</div>
+      <div class="app"><i style="background:#3b82f6">@</i>Mail</div>
+      <div class="app"><i style="background:#ddd;color:#333">⧉</i>Copy link</div>
+    </div>
+    <button class="btn primary" id="sysSend" disabled style="opacity:.4">Send on WhatsApp</button>
+    <div class="small muted" style="text-align:center;margin-top:10px">Mock of the system share sheet</div>
+  </div>
+
+  <div class="sheet" id="shSent">
+    <div class="grab"></div>
+    <div class="sent-state">
+      <div class="ok"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="2.5"><path d="m5 12 5 5 9-10"/></svg></div>
+      <h3 id="sentTitle">Sent to Priya</h3>
+      <div class="sub" style="line-height:1.5">Her reply shows up on this look. If she doesn't answer in 24h, the ask archives quietly. We never nudge her.</div>
+    </div>
+    <button class="btn primary" id="simReply">Simulate Priya's reply</button>
+    <button class="btn" data-go="home" style="margin-top:6px">Back to home</button>
+  </div>
+
+  <div class="sheet" id="shIg">
+    <div class="grab"></div>
+    <div class="dm-share">
+      <div class="grid"><div><i>T</i>tara</div><div><i>P</i>priya</div><div><i>R</i>rhea</div><div><i>K</i>kavya</div></div>
+      <div class="apps-row">
+        <button><i>⧉</i>Copy link</button>
+        <button><i style="background:#25D366;color:#fff">W</i>WhatsApp</button>
+        <button class="glance" id="toGlance"><i>g</i>Glance</button>
+        <button><i>⋯</i>More</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet" id="shBlend">
+    <div class="grab"></div>
+    <h3>Blend</h3><div class="sub">Pick which side each piece comes from.</div>
+    <div id="blendRows"></div>
+    <div style="margin-top:16px"><button class="btn primary" id="blendApply">See the blend</button></div>
+  </div>
+
+  <div class="sheet" id="shKeep">
+    <div class="grab"></div>
+    <h3>Keeping yours</h3><div class="sub">Want to tell Priya? Edit or skip.</div>
+    <textarea id="keepMsg">Thanks — I'll stick with this one 💚</textarea>
+    <div class="row" style="margin-top:14px"><button class="btn soft" data-go="detail" style="flex:1">Skip</button><button class="btn primary" style="flex:1" id="keepSend">Reply on WhatsApp</button></div>
+  </div>
+
+  <div class="sheet" id="shSize">
+    <div class="grab"></div>
+    <h3>Try with my size</h3><div class="sub">Your avatar re-drapes each piece in the size you'd order.</div>
+    <div class="seg" style="margin-bottom:14px"><button>XS</button><button class="on">S</button><button>M</button><button>L</button></div>
+    <div class="fitrows">
+      <div><i>👗</i><span><b>Drape</b><small>Relaxed on the shoulders, cropped at the waist</small></span><em class="ok">Good</em></div>
+      <div><i>📏</i><span><b>Size similarity</b><small>87% of people your size kept an S</small></span><em class="ok">S fits</em></div>
+      <div><i>🚚</i><span><b>Delivery</b><small>Arrives Friday, before Saturday’s brunch</small></span><em>Fri</em></div>
+      <div><i>↩︎</i><span><b>Returns</b><small>Free, if you tried it on your avatar first</small></span><em>Free</em></div>
+    </div>
+    <div style="margin-top:14px"><button class="btn primary" data-close>Looks right, keep S</button></div>
+  </div>
+
+  <div class="sheet" id="shPay">
+    <div class="grab"></div>
+    <h3>Checkout</h3><div class="sub">Size picked from her avatar. Nothing to fill in.</div>
+    <div class="payrows">
+      <div><span>Deliver to</span><b>Indiranagar, Bengaluru</b></div>
+      <div><span>Arrives</span><b>Friday</b></div>
+      <div><span>Pay with</span><b>UPI · her@okbank</b></div>
+      <div><span>Returns</span><b>Free · tried on her avatar</b></div>
+    </div>
+    <button class="btn primary pay" id="payNow" style="margin-top:16px"><span>Pay with UPI</span><span id="payNowTotal"></span></button>
+  </div>
+
+  <div class="sheet" id="shDone">
+    <div class="grab"></div>
+    <div class="sent-state">
+      <div class="ok"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="2.5"><path d="m5 12 5 5 9-10"/></svg></div>
+      <h3>Order placed</h3>
+      <div class="sub" style="line-height:1.5">Arrives Friday, in time for Saturday’s brunch.</div>
+    </div>
+    <div class="row" style="gap:12px;background:var(--chip);border-radius:16px;padding:10px;margin-bottom:12px">
+      <div class="av f-tq lk-1" style="width:52px;height:64px;border-radius:12px;flex:none"><img src="assets/gen/av-room.png" alt=""></div>
+      <div style="font-size:13.5px;line-height:1.4"><b style="font-weight:600">Already in her avatar’s wardrobe</b><div class="muted small">She can style it three ways before it arrives.</div></div>
+    </div>
+    <button class="btn primary" data-go="home">Back to home</button>
+  </div>
+
+  <div class="toast" id="toast"><span id="toastMsg"></span></div>
+</div>
+</div>
+
+<script>
+/* ============================ data ============================ */
+/* Avatar renders (3:4, built by tools/build-assets.html). lk-N on an .av picks one. */
+const AVS = {1:'assets/gen/av-room.png', 2:'assets/gen/av-knit.png', 3:'assets/gen/av-denim.png', 4:'assets/gen/av-pink.png', 5:'assets/gen/av-pink.png'};
+const BASE_AV = 'assets/gen/av-knit.png';          // her base avatar (editor, profile)
+const IMG = AVS[1];
+function paintAvatars(root=document){
+  root.querySelectorAll('.av').forEach(a=>{ const m=a.className.match(/lk-(\d)/); const img=a.querySelector('img'); if(img) img.src = m ? AVS[m[1]] : BASE_AV; });
+}
+/* Product catalogue: real packshots (assets/gen/p-*.png) */
+const P = {
+  puffer:    {n:'Cloud puffer, sage',     b:'Ourika',       p:'₹3,990', c:'#8E9C7D', part:'Outer'},
+  biker:     {n:'Cropped biker jacket',   b:'House of Neel',p:'₹5,400', c:'#1E1E1E', part:'Outer'},
+  camelcoat: {n:'Camel overcoat',         b:'House of Neel',p:'₹7,900', c:'#B48A5E', part:'Outer'},
+  wrapcoat:  {n:'Belted wrap coat',       b:'Ourika',       p:'₹8,200', c:'#D2A27A', part:'Outer'},
+  greycoat:  {n:'Slate drape jacket',     b:'Paadu',        p:'₹4,600', c:'#8C95A8', part:'Outer'},
+  cardigan:  {n:'Piped knit jacket',      b:'Ourika',       p:'₹3,300', c:'#D9C3C0', part:'Outer'},
+  offshoulder:{n:'Cream off-shoulder top',b:'Ourika',       p:'₹1,990', c:'#EEE7D8', part:'Top'},
+  maroontop: {n:'Wine rib top',           b:'Paadu',        p:'₹1,490', c:'#5A1F2B', part:'Top'},
+  polo:      {n:'Powder knit polo',       b:'Paadu',        p:'₹2,190', c:'#A9C2E0', part:'Top'},
+  printknit: {n:'Painterly knit',         b:'House of Neel',p:'₹3,800', c:'#C8C2D8', part:'Top'},
+  plaidshirt:{n:'Plaid overshirt',        b:'Paadu',        p:'₹2,490', c:'#4A4237', part:'Top'},
+  utility:   {n:'Sand poplin shirt',      b:'Ourika',       p:'₹2,290', c:'#CDBFA3', part:'Top'},
+  pleated:   {n:'Pleated mini, charcoal', b:'Paadu',        p:'₹1,850', c:'#3B3A36', part:'Bottom'},
+  shorts:    {n:'Sand drawstring shorts', b:'Paadu',        p:'₹1,590', c:'#E3D7B5', part:'Bottom'},
+  kneeboots: {n:'Leather knee boots',     b:'Kavi & Co',    p:'₹5,200', c:'#1E1E1E', part:'Shoes'},
+  wineboots: {n:'Wine croc boots',        b:'Kavi & Co',    p:'₹5,900', c:'#4A1420', part:'Shoes'},
+  creambag:  {n:'Cream shoulder bag',     b:'Tamra',        p:'₹2,890', c:'#EDE6DA', part:'Bag'},
+};
+Object.entries(P).forEach(([k,v])=>{ v.k=k; v.img=`assets/gen/p-${k}.png`; });
+P.puffer.d = 'A soft, oversized puffer for your avatar. Sage green, made for everyday adventures.';
+P.offshoulder.d = 'Fine-rib knit with a clean neckline. Sits right at your waist in an S.';
+P.biker.d = 'Boxy cropped biker in matte faux leather. Layers over the halter.';
+P.cardigan.d = 'Soft piped jacket that works over the babydoll, three ways.';
+P.pleated.d = 'Mid-weight pleats that hold their shape. Hits mid-thigh on you.';
+const descOf = p => p.d || `${p.part} · in your size · free returns if you tried it on you first.`;
+/* shared shop state */
+const wish = new Set(['camelcoat','kneeboots','offshoulder']);
+const cart = new Map([['puffer',1],['pleated',1]]);
+const savedLooks = new Set([1,2]);
+const own = (n,c,part) => ({n, b:'In your wardrobe', p:'', c, part});   // pieces she already owns: swatch only
+const LOOKS = [
+  {lk:1, occ:"For Saturday's brunch", title:"Sage puffer, pleated mini", pieces:[P.puffer, P.pleated, P.kneeboots, P.creambag]},
+  {lk:2, occ:"For Saturday's brunch", title:"Cream knit, plaid mini", pieces:[P.offshoulder, own('Plaid pleated mini','#4A4237','Bottom'), own('White high-tops','#F4F2EE','Shoes'), P.creambag]},
+  {lk:3, occ:"For Saturday's brunch", title:"Cobalt halter, wide denim", pieces:[own('Cobalt halter top','#2C3E8C','Top'), P.biker, own('Wide-leg jeans','#7F97B4','Bottom'), P.wineboots]},
+];
+const ALTS = {}; Object.values(P).forEach(p=>(ALTS[p.part]=ALTS[p.part]||[]).push(p));
+const pc = k => [P[k].n, P[k].c, P[k].b, P[k].p, P[k].img];
+const REEL = [
+  // Real people (photos supplied for the reel). lk = which avatar render "On me" flips to.
+  {photo:'assets/people/pearl-tailoring.png', pos:'50% 30%', lk:2, trig:'Dinner Friday', title:'Soft tailoring, pearl chain', why:'From your “Dinner Friday” event + your taste chip <b>quiet tailoring</b>.', pieces:[pc('greycoat'),pc('utility'),pc('creambag')]},
+  {photo:'assets/gen/person-tryon.png', pos:'50% 20%', lk:2, trig:'Trending in your size', title:'Off-shoulder + charcoal pleats', why:'Saved by many people with your size and fit notes this week. Close to your <b>cream knit</b>.', pieces:[pc('offshoulder'),pc('pleated'),pc('kneeboots')]},
+  {photo:'assets/people/all-black.png', pos:'50% 40%', lk:3, trig:'Contrast · learning you', title:'All-black, sharp shoulders', why:'Cold-start contrast card. We\'re checking how you feel about <b>all black</b>.', pieces:[pc('biker'),pc('kneeboots')]},
+  {photo:'assets/people/softboy-reel.png', pos:'50% 50%', lk:1, trig:'From a reel you shared', title:'Soft-boy Korean style', why:'You shared this reel on Tuesday. Testing <b>relaxed layers</b> on you.', pieces:[pc('plaidshirt'),pc('polo'),pc('shorts')]},
+];
+const CHANGES = [
+  {part:'Top', a:'cream cable knit', b:'pink babydoll', ca:'#EEE7D8', cb:'#F1C9CF'},
+  {part:'Bottom', a:'plaid mini', b:'denim shorts', ca:'#4A4237', cb:'#7F97B4', img:P.shorts.img},
+  {part:'Shoes', a:'high-tops', b:'knee boots', ca:'#F4F2EE', cb:'#7A5236', img:P.kneeboots.img},
+  {part:'Necklace', a:'gold heart', b:'pearl', ca:'#D2B46C', cb:'#F2EFE8'},
+  {part:'Bag', a:'none', b:'pink shoulder bag', ca:'#ffffff', cb:'#E9B9C2'},
+];
+
+/* ============================ router ============================ */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+let current = null; const hist = [];
+const TAB_SCREENS = ['home','search','reel','wishlist','cart','profile'];
+function go(id, push=true){
+  if(id===current) return;
+  closeSheets();
+  if(push && current) hist.push(current);
+  $$('.screen').forEach(s=>s.classList.toggle('on', s.id===id));
+  const light = $('#'+id).hasAttribute('data-light');
+  $('#status').classList.toggle('light', light); $('#homebar').classList.toggle('light', light);
+  $$('.nav button').forEach(b=>b.classList.toggle('on', b.dataset.go===id || (id==='import'&&b.dataset.go==='insta')));
+  const tb=$('#tabbar'); tb.classList.toggle('show', TAB_SCREENS.includes(id)); tb.classList.toggle('dark', id==='reel');
+  $$('#tabbar button').forEach(b=>b.classList.toggle('on', b.dataset.go===id));
+  current = id;
+  if(!document.documentElement.classList.contains('embed') && location.hash.slice(1)!==id) history.replaceState(null,'','#'+id);
+  (enter[id]||(()=>{}))();
+  paintAvatars($('#'+id));
+}
+function back(){ go(hist.pop()||'home', false); }
+document.addEventListener('click', e=>{
+  const a = e.target.closest('[data-act]'); if(a){ e.preventDefault(); e.stopPropagation(); shopAct(a.dataset.act, a.dataset.k, a); return; }
+  const ed = e.target.closest('[data-edit]'); if(ed){ edTab = ed.dataset.edit; go('editor'); return; }
+  const g = e.target.closest('[data-go]'); if(g && !g.closest('.widget')){ e.preventDefault(); go(g.dataset.go); return; }
+  if(e.target.closest('[data-back]')) back();
+  if(e.target.closest('[data-close]')) closeSheets();
+});
+function openSheet(id){ $$('.sheet').forEach(s=>s.classList.remove('on')); $('#scrim').classList.add('on'); $('#'+id).classList.add('on'); }
+function closeSheets(){ $('#scrim').classList.remove('on'); $$('.sheet').forEach(s=>s.classList.remove('on')); }
+$('#scrim').onclick = closeSheets;
+let tT; function toast(msg, action){ const t=$('#toast'); $('#toastMsg').innerHTML=msg; t.querySelector('button')?.remove();
+  if(action){ const b=document.createElement('button'); b.textContent=action[0]; b.onclick=action[1]; t.appendChild(b); }
+  t.classList.add('on'); clearTimeout(tT); tT=setTimeout(()=>t.classList.remove('on'), 2600); }
+const avHTML = (lk,f='tq',extra='') => `<div class="av f-${f} lk-${lk}" ${extra}><img src="${AVS[lk]}" alt="" draggable="false"></div>`;
+const thumb = (img,c,cls='sw') => img ? `<span class="${cls}" style="background:${c} url(${img}) center/cover"></span>` : `<span class="${cls}" style="background:${c}"></span>`;
+const enter = {};
+
+/* ============================ shop: cards, wishlist, cart ============================ */
+const I = {
+  try:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M8 3 4 6l2 4 2-1v12h8V9l2 1 2-4-4-3c-1 2-2.5 3-4 3S9 5 8 3Z"/></svg>',
+  heart:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20s-7-4.3-8.8-8.6C2 8.3 4 5 7.3 5c1.9 0 3.4 1 4.7 2.8C13.3 6 14.8 5 16.7 5 20 5 22 8.3 20.8 11.4 19 15.7 12 20 12 20Z"/></svg>',
+  send:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg>',
+  cart:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/><path d="M2 3h3l2.6 12.2a1 1 0 0 0 1 .8h9.7a1 1 0 0 0 1-.8L21 7H6"/></svg>',
+  x:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+};
+const priceNum = p => +String(p.p||'0').replace(/[^\d]/g,'');
+const inr = n => '₹'+n.toLocaleString('en-IN');
+function prodCardHTML(p){
+  const w = wish.has(p.k);
+  return `<div class="prodcard">
+    <div class="ph" data-act="open" data-k="${p.k}" style="background-image:url(${p.img})"></div>
+    <div class="ttl" data-act="open" data-k="${p.k}"><b>${p.n}</b><span>${p.p}</span></div>
+    <div class="ds">${descOf(p)}</div>
+    <div class="acts">
+      <button class="outline" data-act="try" data-k="${p.k}" aria-label="See it on me">${I.try}</button>
+      <button class="${w?'on':''}" data-act="wish" data-k="${p.k}" aria-label="Wishlist">${I.heart}</button>
+      <button data-act="send" data-k="${p.k}" aria-label="Ask someone">${I.send}</button>
+      <button class="lime" data-act="cart" data-k="${p.k}" aria-label="Add to cart">${I.cart}</button>
+    </div></div>`;
+}
+function pcardHTML(p, mode='shop'){
+  return `<div class="pcard"><div class="im" data-act="open" data-k="${p.k}" style="background-image:url(${p.img})">
+      <button class="heart ${wish.has(p.k)?'on':''}" data-act="wish" data-k="${p.k}" aria-label="Wishlist">${I.heart}</button>
+      <button class="tryon" data-act="try" data-k="${p.k}">${I.try.replace(/18/g,'13')}On me</button></div>
+    <div class="nm">${p.n}</div><div class="br">${p.b}</div><div class="pr">${p.p}</div>
+    ${mode==='wish'?`<div class="act"><button data-act="cart" data-k="${p.k}">Move to cart</button></div>`:''}</div>`;
+}
+function lookOf(k){ const i=LOOKS.findIndex(l=>l.pieces.some(p=>p.k===k)); return i<0?0:i; }
+function shopAct(act,k,el){
+  const p=P[k];
+  if(act==='cat'){ qCat=k; $('#q').value=''; go('search'); return; }
+  if(act==='open') return openProd(k);
+  if(act==='try'){ closeSheets(); detailIdx=lookOf(k); go('detail'); return toast(`${p.n} on you`); }
+  if(act==='send'){ closeSheets(); return go('share'); }
+  if(act==='wish'){ wish.has(k)?wish.delete(k):wish.add(k); toast(wish.has(k)?`Saved to wishlist`:`Removed from wishlist`); refreshShop(); return; }
+  if(act==='cart'){ cart.set(k,(cart.get(k)||0)+1); if(current==='wishlist') wish.delete(k); toast(`${p.n} added to cart`,['View',()=>go('cart')]); refreshShop(); return; }
+  if(act==='inc'){ cart.set(k,cart.get(k)+1); }
+  if(act==='dec'){ const q=cart.get(k)-1; q<=0?cart.delete(k):cart.set(k,q); }
+  if(act==='rm'){ cart.delete(k); toast('Removed',['Undo',()=>{cart.set(k,1);refreshShop();}]); }
+  if(act==='later'){ cart.delete(k); wish.add(k); toast('Moved to wishlist'); }
+  refreshShop();
+}
+function refreshShop(){
+  const wb=$('#wishBadge'), cb=$('#cartBadge'); const cn=[...cart.values()].reduce((a,b)=>a+b,0);
+  wb.textContent=wish.size; wb.classList.toggle('on',wish.size>0); cb.textContent=cn; cb.classList.toggle('on',cn>0);
+  const hb=$('#homeCartBadge'); hb.textContent=cn; hb.classList.toggle('on',cn>0);
+  if(current && enter[current] && ['home','search','wishlist','cart','lock'].includes(current)) enter[current](true);
+  if($('#shProd').classList.contains('on')) syncProd();
+}
+let pvK=null;
+function openProd(k){ pvK=k; syncProd(); openSheet('shProd'); }
+function syncProd(){ const p=P[pvK]; $('#pvImg').style.backgroundImage=`url(${p.img})`; $('#pvBrand').textContent=p.b; $('#pvName').textContent=p.n; $('#pvPrice').textContent=p.p;
+  $('#pvWish').style.background = wish.has(pvK)?'var(--ink)':''; $('#pvWish').style.color = wish.has(pvK)?'#fff':''; $('#pvCart').textContent = cart.has(pvK)?`In cart (${cart.get(pvK)}) · add one more`:'Add to cart'; }
+$('#pvTry').onclick=()=>shopAct('try',pvK); $('#pvWish').onclick=()=>shopAct('wish',pvK); $('#pvCart').onclick=()=>shopAct('cart',pvK);
+
+/* home */
+const HOME_GRID = ['camelcoat','offshoulder','kneeboots','creambag','wrapcoat','plaidshirt'];
+$('#banners').addEventListener('scroll',e=>{ const b=e.target, i=Math.round(b.scrollLeft/(b.clientWidth-28)); $$('#banDots i').forEach((d,j)=>d.classList.toggle('on',j===i)); });
+enter.home = ()=>{
+  $('#homeProd').innerHTML = LOOKS[0].pieces.filter(p=>p.k).map(p=>`<span class="oy-pc" data-act="open" data-k="${p.k}" title="${p.n}" style="background-image:url(${p.img})"></span>`).join('');
+  $('#homeGrid').innerHTML = HOME_GRID.map(k=>pcardHTML(P[k])).join('');
+};
+/* search */
+let qCat='All';
+const CATS=['All','Outer','Top','Bottom','Shoes','Bag'];
+enter.search = ()=>{
+  $('#cats').innerHTML = CATS.map(c=>`<button class="${c===qCat?'on':''}" data-c="${c}">${c==='Outer'?'Outerwear':c==='Top'?'Tops':c==='Bottom'?'Bottoms':c==='Bag'?'Bags':c}</button>`).join('');
+  $$('#cats button').forEach(b=>b.onclick=()=>{ qCat=b.dataset.c; enter.search(); });
+  const q=$('#q').value.trim().toLowerCase();
+  const res=Object.values(P).filter(p=>(qCat==='All'||p.part===qCat) && (!q || (p.n+' '+p.b+' '+p.part).toLowerCase().includes(q)));
+  $('#qHints').innerHTML = q ? '' : ['sage','knit','boots','coat','for brunch'].map(h=>`<button class="chip" data-h="${h}">${h}</button>`).join('');
+  $$('#qHints [data-h]').forEach(b=>b.onclick=()=>{ $('#q').value=b.dataset.h==='for brunch'?'':b.dataset.h; if(b.dataset.h==='for brunch'){ go('detail'); return; } enter.search(); });
+  $('#qCount').textContent = `${res.length} piece${res.length===1?'':'s'}${q?` for “${q}”`:''} · all shown in your size`;
+  $('#searchGrid').innerHTML = res.length ? res.map(p=>pcardHTML(p)).join('') : `<div class="small muted" style="grid-column:1/-1;text-align:center;padding:30px 0">Nothing yet. Try a colour, or paste a reel link.</div>`;
+};
+$('#q').addEventListener('input',()=>enter.search());
+/* wishlist */
+let wishTab='pieces';
+$$('#wishSeg button').forEach(b=>b.onclick=()=>{ wishTab=b.dataset.w; $$('#wishSeg button').forEach(x=>x.classList.toggle('on',x===b)); enter.wishlist(); });
+enter.wishlist = ()=>{
+  const items=[...wish].map(k=>P[k]);
+  $('#wishCount').textContent = wishTab==='pieces' ? `· ${items.length}` : `· ${savedLooks.size}`;
+  $('#wishGrid').style.display = wishTab==='pieces'?'grid':'none';
+  $('#wishLooks').style.display = wishTab==='looks'?'grid':'none';
+  $('#wishGrid').innerHTML = items.map(p=>pcardHTML(p,'wish')).join('');
+  $('#wishLooks').innerHTML = [...savedLooks].map(i=>{ const L=LOOKS[i-1]; return `<button class="moment" data-go="detail" onclick="detailIdx=${i-1}">${avHTML(L.lk,'tq')}<div class="m"><b>${L.title}</b><span>${L.pieces.length} pieces</span></div></button>`; }).join('');
+  $('#wishEmpty').classList.toggle('on', wishTab==='pieces' && !items.length);
+};
+/* cart */
+enter.cart = ()=>{
+  const rows=[...cart].map(([k,q])=>{ const p=P[k]; return `<div class="cart-item"><div class="im" data-act="open" data-k="${k}" style="background-image:url(${p.img})"></div>
+    <div class="bd"><div class="nm">${p.n}</div><div class="br">${p.b} · size S</div><span class="pr">${inr(priceNum(p)*q)}</span>
+    <div class="ft"><div class="qty"><button data-act="dec" data-k="${k}" aria-label="Less">−</button><span>${q}</span><button data-act="inc" data-k="${k}" aria-label="More">+</button></div>
+    <div class="mini"><button data-act="later" data-k="${k}" title="Move to wishlist">${I.heart}</button><button data-act="rm" data-k="${k}" title="Remove">${I.x}</button></div></div></div></div>`; });
+  const n=[...cart.values()].reduce((a,b)=>a+b,0), total=[...cart].reduce((s,[k,q])=>s+priceNum(P[k])*q,0);
+  $('#cartList').innerHTML = rows.join('');
+  $('#cartCount').textContent = n?`${n} item${n>1?'s':''}`:'';
+  $('#payTotal').textContent = inr(total);
+  $('#cartEmpty').classList.toggle('on',!n); $('#payBar').style.display = n?'':'none'; $('#cartOnMe').style.display = n?'':'none';
+  $$('#cart .cart-row.addr').forEach(r=>r.style.display=n?'':'none');
+};
+$('#payBtn').onclick=()=>{ $('#payNowTotal').textContent=$('#payTotal').textContent; openSheet('shPay'); };
+$('#payNow').onclick=()=>{ cart.clear(); refreshShop(); openSheet('shDone'); };   // prototype: no real payment is taken
+/* profile */
+$('#pfFraming').onclick=()=>openSheet('shLock');
+
+/* ============================ 01 LOCK ============================ */
+let lkIdx=0, lkFrame='tq', lkOccasion=true;
+function renderLock(){
+  const occs = lkOccasion ? LOOKS.map(l=>l.occ+'.') : ['The pink babydoll, three ways this week.','The pink babydoll, way two.','The pink babydoll, way three.'];
+  $('#lkTrack').innerHTML = LOOKS.map((l,i)=>avHTML(lkOccasion?l.lk:5, lkFrame)).join('');
+  $('#lkTrack').style.transform = `translateX(${-lkIdx*100}%)`;
+  $('#lkOcc').textContent = occs[lkIdx];
+  $('#widget .hint').textContent = lkIdx===0 ? 'Swipe for two more.' : `${lkIdx+1} of 3`;
+  $$('#lkDots i').forEach((d,i)=>d.classList.toggle('on',i===lkIdx));
+  const hero = lkOccasion ? LOOKS[lkIdx].pieces.find(p=>p.k) : P.cardigan;
+  $('#lkProd').innerHTML = prodCardHTML(hero).replace('<div class="prodcard">','').replace(/<\/div>$/,'');
+}
+(function lockGestures(){
+  const w=$('#widget'); let sx=0, dx=0, down=false, moved=false, lp;
+  w.addEventListener('pointerdown',e=>{down=true;moved=false;sx=e.clientX;dx=0;w.setPointerCapture(e.pointerId);
+    $('#lkTrack').style.transition='none'; w.classList.add('pressing');
+    lp=setTimeout(()=>{ if(!moved){down=false;w.classList.remove('pressing');openSheet('shLock');} },600);});
+  w.addEventListener('pointermove',e=>{ if(!down) return; dx=e.clientX-sx; if(Math.abs(dx)>6){moved=true;clearTimeout(lp);w.classList.remove('pressing');}
+    $('#lkTrack').style.transform=`translateX(calc(${-lkIdx*100}% + ${dx}px))`; });
+  const end=()=>{ clearTimeout(lp); w.classList.remove('pressing'); if(!down) return; down=false; $('#lkTrack').style.transition='';
+    if(moved){ if(dx<-50&&lkIdx<2) lkIdx++; else if(dx>50&&lkIdx>0) lkIdx--; renderLock(); }
+    else { detailIdx=lkIdx; go('detail'); } };
+  w.addEventListener('pointerup',end); w.addEventListener('pointercancel',end);
+})();
+$$('#lkFrame button').forEach(b=>b.onclick=()=>{ $$('#lkFrame button').forEach(x=>x.classList.toggle('on',x===b)); lkFrame=b.dataset.f;
+  $('#fbNote').textContent = lkFrame==='fb' ? 'Full body is on. You opted in; switch back any time.' : lkFrame==='hs' ? 'Most private. Good for when people are around.' : 'Default. Head to mid-thigh.';
+  renderLock(); });
+$('#dismissOcc').onclick=()=>{ lkOccasion=false; lkIdx=0; renderLock(); closeSheets(); toast('Brunch dismissed. Showing a re-wear instead.',['Undo',()=>{lkOccasion=true;renderLock();}]); };
+enter.lock = renderLock;
+
+/* ============================ 03 EDITOR ============================ */
+const ED = {
+  body:{sw:['#C28E6A','#A87452','#E0B48F','#7B5038','#F0CBA8'], html:`
+    <div class="slider"><label>Height <span id="vH">163 cm</span></label><input type="range" min="145" max="185" value="163" oninput="vH.textContent=this.value+' cm'"></div>
+    <div class="slider"><label>Shoulders <span>Average</span></label><input type="range" value="50"></div>
+    <div class="slider"><label>Waist to hip <span>Curvier</span></label><input type="range" value="62"></div>
+    <div class="slider"><label>Leg length <span>Average</span></label><input type="range" value="48"></div>`},
+  face:{sw:['#3A2A20','#5A4030','#2A2A2A','#6B5544'], html:`<div class="small muted" style="margin-bottom:10px">Upload two selfies to re-match, or fine-tune.</div>
+    <div class="small muted" style="margin:0 0 8px">Expressions she'll use across looks</div>
+    <div class="opt-grid faces">${['face-1','face-2','face-3','face-back'].map((f,i)=>`<button class="${i===0?'on':''}" style="background:#33507a url(assets/gen/${f}.png) center/cover" aria-label="${['Neutral','Laugh','Side-eye','Back view'][i]}"></button>`).join('')}</div>
+    <div class="opt-grid"><button class="on">Soft<br>jaw</button><button>Defined<br>jaw</button><button>Round<br>eyes</button><button>Almond<br>eyes</button></div>
+    <button class="btn soft sm">Re-match from selfies</button>`},
+  hair:{sw:['#3B2418','#1F1915','#6A4A2F','#A77B4F','#C9A27A'], html:`
+    <div class="opt-grid"><button class="on">Long<br>straight</button><button>Long<br>waves</button><button>Shoulder</button><button>Bob</button><button>Curly</button><button>Braid</button><button>Bun</button><button>Pixie</button></div>`},
+  skin:{sw:['#C28E6A','#A87452','#E0B48F','#7B5038','#F0CBA8','#5C3B28'], html:`<div class="small muted" style="line-height:1.5;margin-bottom:12px">Pick the closest, then nudge undertone. We'll match lighting on every look.</div>
+    <div class="slider"><label>Undertone <span>Warm</span></label><input type="range" value="70"></div>`},
+  size:{sw:[], html:`<div class="slider"><label>Usual top size <span>S</span></label><input type="range" min="0" max="4" value="1"></div>
+    <div class="slider"><label>Usual bottom size <span>28</span></label><input type="range" value="40"></div>
+    <div class="small muted" style="line-height:1.5">Used for “Try with my size”. Never shown to friends.</div>`},
+};
+let edTab='body';
+function renderEditor(){
+  $$('#edTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===edTab));
+  $('#edPane').innerHTML = ED[edTab].html;
+  $$('#edPane .opt-grid').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))));
+  $('#edSw').innerHTML = ED[edTab].sw.map((c,i)=>`<button style="background:${c}" class="${i===0?'on':''}" aria-label="Colour ${i+1}"></button>`).join('');
+  $$('#edSw button').forEach(b=>b.onclick=()=>{ $$('#edSw button').forEach(x=>x.classList.toggle('on',x===b)); rerender($('#edStage')); });
+}
+function rerender(el, msg){ el.classList.add('rendering'); setTimeout(()=>{el.classList.remove('rendering'); if(msg) toast(msg);},900); }
+$$('#edTabs button').forEach(b=>b.onclick=()=>{edTab=b.dataset.t;renderEditor();});
+$$('#edStage .hotspot').forEach(h=>h.onclick=()=>{edTab=h.dataset.part;renderEditor();});
+$$('#edFrame button').forEach(b=>b.onclick=()=>{ $$('#edFrame button').forEach(x=>x.classList.toggle('on',x===b)); $('#edAv').className='av f-'+b.dataset.f; });
+$('#edSave').onclick=()=>rerender($('#edStage'),'Avatar saved. Re-rendering your 14 saved looks.');
+$('#edUndo').onclick=()=>{edTab='body';renderEditor();toast('Back to your last saved avatar');};
+enter.editor = renderEditor;
+
+/* ============================ 04 REEL ============================ */
+let reelPos=0; const learned={};
+function cardHTML(c,i){
+  const media = c.photo
+    ? `<div class="photo"><img src="${c.photo}" alt="${c.title}" draggable="false" style="object-position:${c.pos||'50% 30%'}"></div>${avHTML(c.lk,'tq','data-onme')}`
+    : avHTML(c.lk,c.f);
+  return `<div class="card" data-i="${i}">${media}<div class="shade"></div>
+    <div class="ctop"><span class="chip accent">${c.trig}</span><span class="row" style="gap:6px">${c.photo?`<button class="chip dark onme">${I.try.replace(/18/g,'13')}On me</button>`:''}<span class="chip dark">${i+1} / ${REEL.length}</span></span></div>
+    <span class="stamp like">SAVED</span><span class="stamp nope">NOT FOR ME</span><span class="stamp swap">SWAP</span>
+    <div class="cbot"><div class="row" style="justify-content:space-between"><div class="title">${c.title}</div>
+      <button class="chip dark whyb">Why this</button></div>
+      <div class="why">${c.why}</div>
+      <div class="pieces">${c.pieces.map(p=>`<button class="piece">${thumb(p[4],p[1])}<span>${p[0]}<span class="pinfo">${p[2]} · ${p[3]}</span></span></button>`).join('')}</div>
+    </div></div>`;
+}
+function renderReel(){
+  const deck=$('#deck');
+  if(reelPos>=REEL.length){ deck.innerHTML=''; $('#wall').classList.add('on'); $('.reel-actions').style.visibility='hidden';
+    const tags=Object.keys(learned); $('#learned').innerHTML=(tags.length?tags:['quiet layers','sage','tailored']).slice(0,6).map(t=>`<span class="chip">${t}</span>`).join(''); return; }
+  $('#wall').classList.remove('on'); $('.reel-actions').style.visibility='';
+  deck.innerHTML = REEL.slice(reelPos,reelPos+2).map((c,k)=>cardHTML(c,reelPos+k)).reverse().join('');
+  const cards=[...deck.children]; if(cards.length>1){cards[0].style.transform='scale(.95) translateY(10px)';cards[0].style.filter='brightness(.7)';}
+  bindCard(cards[cards.length-1]);
+}
+function bindCard(el){
+  let sx,sy,dx=0,dy=0,down=false,moved=false;
+  el.querySelector('.whyb').onclick=e=>{e.stopPropagation();el.querySelector('.why').classList.toggle('on');};
+  const om=el.querySelector('.onme'); if(om) om.onclick=e=>{ e.stopPropagation(); const on=el.classList.toggle('show-me'); om.innerHTML = on ? 'Real look' : `${I.try.replace(/18/g,'13')}On me`; };
+  el.querySelectorAll('.piece').forEach(p=>p.onclick=e=>{e.stopPropagation();p.classList.toggle('open');});
+  el.addEventListener('pointerdown',e=>{ if(e.target.closest('button')) return; down=true;moved=false;sx=e.clientX;sy=e.clientY;el.setPointerCapture(e.pointerId);el.style.transition='none';});
+  el.addEventListener('pointermove',e=>{ if(!down) return; dx=e.clientX-sx; dy=e.clientY-sy; if(Math.hypot(dx,dy)>6) moved=true;
+    el.style.transform=`translate(${dx}px,${dy}px) rotate(${dx/18}deg)`;
+    el.querySelector('.like').style.opacity = Math.max(0,-dy/120 - Math.abs(dx)/200);
+    el.querySelector('.nope').style.opacity = Math.max(0,-dx/110);
+    el.querySelector('.swap').style.opacity = Math.max(0,dx/110); });
+  el.addEventListener('pointerup',()=>{ if(!down) return; down=false; el.style.transition='transform .3s';
+    if(!moved){ el.style.transform=''; openLookFromReel(); return; }
+    if(dy<-110 && Math.abs(dx)<120) decide('like'); else if(dx<-100) decide('nope'); else if(dx>100){ el.style.transform=''; resetStamps(el); openSwap(REEL[reelPos].pieces.map(toPiece)); }
+    else { el.style.transform=''; resetStamps(el);} });
+}
+function resetStamps(el){ el.querySelectorAll('.stamp').forEach(s=>s.style.opacity=0); }
+function decide(kind){
+  const el=$('#deck').lastElementChild; if(!el) return; const c=REEL[reelPos];
+  el.style.transition='transform .35s ease, opacity .35s'; el.style.opacity=0;
+  el.style.transform = kind==='like' ? 'translateY(-120%) scale(.9)' : 'translateX(-140%) rotate(-18deg)';
+  if(kind==='like'){ const tag=(c.why.match(/<b>(.*?)<\/b>/)||[,c.title.toLowerCase()])[1].replace(/[“”]/g,''); learned[tag]=1; toast('Saved to taste · <b>'+tag+'</b>'); }
+  else toast('Not for you. Your stylist will show fewer like this.');
+  reelPos++; setTimeout(renderReel,300);
+}
+function openLookFromReel(){ detailIdx = (REEL[reelPos].lk-1)%3; go('detail'); }
+$('#bLike').onclick=()=>decide('like'); $('#bNope').onclick=()=>decide('nope');
+$('#bSwap').onclick=()=>openSwap(REEL[reelPos].pieces.map(toPiece));
+enter.reel = ()=>{ if(reelPos>=REEL.length) reelPos=0; renderReel(); };
+
+/* ============================ swap sheet ============================ */
+let swapSel=0, swapPieces=[];
+function openSwap(pieces, pre=0){
+  swapPieces=pieces; swapSel=pre;
+  $('#swapParts').innerHTML = pieces.map((p,i)=>`<button data-i="${i}" class="${i===pre?'on':''}">${p.part||p.n}</button>`).join('');
+  $$('#swapParts button').forEach(b=>b.onclick=()=>{swapSel=+b.dataset.i;$$('#swapParts button').forEach(x=>x.classList.toggle('on',x===b));renderAlts();});
+  renderAlts(); openSheet('shSwap');
+}
+function toPiece(p){ return Object.values(P).find(x=>x.n===p[0]) || {n:p[0], c:p[1], b:p[2], p:p[3], img:p[4], part:'Piece'}; }
+function renderAlts(){
+  const p=swapPieces[swapSel];
+  const alts=[p, ...(ALTS[p.part]||Object.values(P)).filter(a=>a.n!==p.n)].slice(0,5);
+  $('#swapAlts').innerHTML = alts.map((a,i)=>`<button class="list-btn alt" data-i="${i}">${thumb(a.img,a.c,'sw alt-sw')}<span style="flex:1">${i===0?'Keep current':a.n}<div class="small muted">${i===0?p.n:a.b}</div></span><span class="price">${i===0?'':a.p}</span></button>`).join('');
+  $$('#swapAlts .alt').forEach(b=>b.onclick=()=>{ $$('#swapAlts .alt').forEach(x=>x.style.background=x===b?'var(--chip)':''); });
+}
+$('#swapApply').onclick=()=>{ closeSheets(); toast('Re-rendering with your swap…'); };
+
+/* ============================ 05 DETAIL ============================ */
+let detailIdx=0;
+function renderDetail(){
+  const L=LOOKS[detailIdx];
+  $('#ldAv').className='av f-tq lk-'+L.lk; $('#ldOcc').textContent=L.occ; $('#ldTitle').textContent=L.title;
+  $('#ldTitle').previousElementSibling.textContent=`Look ${detailIdx+1} of 3`;
+  $('#ldPieces').innerHTML = L.pieces.map((p,i)=>`<button class="pc" style="width:100%;text-align:left" data-i="${i}"><span class="pk" style="background:${p.c}">${p.img?`<img src="${p.img}" alt="">`:''}</span><span><div class="nm">${p.n}</div><div class="br">${p.b}</div></span><span class="pr">${p.p}</span></button>`).join('');
+  $$('#ldPieces .pc').forEach(b=>b.onclick=()=>openSwap(L.pieces,+b.dataset.i));
+}
+$('#ldSwapAll').onclick=()=>openSwap(LOOKS[detailIdx].pieces);
+$('#ldSize').onclick=()=>openSheet('shSize');
+$('#ldSave').onclick=()=>toast('Saved to your wardrobe');
+enter.detail = renderDetail;
+
+/* ============================ 07 SHARE ============================ */
+$('#editNote').onclick=()=>openSheet('shNote');
+$$('#noteOpts button').forEach(b=>b.onclick=()=>{ $$('#noteOpts button').forEach(x=>x.classList.toggle('on',x===b)); $('#noteFree').value=''; });
+$('#noteDone').onclick=()=>{ const free=$('#noteFree').value.trim(); $('#noteText').textContent = free || $('#noteOpts .on').textContent; closeSheets(); };
+let pick=null;
+function openSys(pre){ pick=pre||null; $$('#sysPeople .person').forEach(p=>p.classList.toggle('on',p.dataset.p===pick)); syncSys(); openSheet('shSys'); }
+function syncSys(){ const b=$('#sysSend'); b.disabled=!pick; b.style.opacity=pick?1:.4; b.textContent = pick?`Send to ${pick} on WhatsApp`:'Pick someone'; }
+$$('#sysPeople .person').forEach(p=>p.onclick=()=>{ pick=p.dataset.p; $$('#sysPeople .person').forEach(x=>x.classList.toggle('on',x===p)); syncSys(); });
+$('#sendBtn').onclick=()=>openSys(); $('#askPriya').onclick=()=>openSys('Priya');
+$('#sysSend').onclick=()=>{ $('#sentTitle').textContent='Sent to '+pick; openSheet('shSent'); };
+$('#simReply').onclick=()=>{ closeSheets(); go('detail'); setTimeout(()=>{ const s=$('#ldSuggest'); s.scrollIntoView({behavior:'smooth',block:'center'}); s.animate([{transform:'scale(1)'},{transform:'scale(1.03)'},{transform:'scale(1)'}],{duration:600,iterations:2}); toast('Priya suggested a change'); },350); };
+
+/* friend web view */
+$('#toggleStale').onclick=()=>{ const n=$('#staleNote'); n.style.display = n.style.display==='block'?'none':'block'; };
+$$('[data-friend]').forEach(b=>b.onclick=()=>{ const m={great:'“Looks great” sent back on WhatsApp',diff:'Priya is picking a different one…',swap:'Priya is swapping one piece…'}[b.dataset.friend]; toast(m); if(b.dataset.friend!=='great') setTimeout(()=>go('compare'),1100); });
+
+/* ============================ 06 INSTA → IMPORT ============================ */
+$('#igShare').onclick=()=>openSheet('shIg');
+$('#toGlance').onclick=()=>{ closeSheets(); go('import'); };
+let impTimers=[];
+enter.import = ()=>{
+  impTimers.forEach(clearTimeout); impTimers=[];
+  const steps=$$('#impSteps .step'); steps.forEach(s=>s.className='step'); $('#impAv').style.opacity=.15;
+  $$('.imp-result').forEach(r=>r.classList.remove('on'));
+  steps.forEach((s,i)=>{ impTimers.push(setTimeout(()=>{ s.classList.add('doing'); },i*750));
+    impTimers.push(setTimeout(()=>{ s.classList.remove('doing'); s.classList.add('done'); if(i===3){ $('#impAv').style.opacity=1; $$('.imp-result').forEach(r=>r.classList.add('on')); } },i*750+700)); });
+  $('#impPieces').innerHTML = [[P.offshoulder,'Close match'],[P.pleated,'Exact style'],[P.creambag,'Similar']]
+    .map(([p,m])=>`<div class="pc"><span class="pk" style="background:${p.c}"><img src="${p.img}" alt=""></span><span><div class="nm">${p.n}</div><div class="br">${p.b} · ${m}</div></span><span class="pr">${p.p}</span></div>`).join('');
+};
+$('#impReel').onclick=()=>{ toast('Added. It\'ll show up in your taste reel.'); };
+
+/* ============================ 09 COMPARE ============================ */
+let blendPick = {};
+function renderStrip(){
+  const shown=CHANGES.slice(0,4);
+  $('#strip').innerHTML = shown.map(c=>`<span class="chip"><s>${c.part}: ${c.a}</s>&nbsp;→&nbsp;<b style="font-weight:600">${c.b}</b></span>`).join('') +
+    (CHANGES.length>4?`<button class="chip accent" id="seeAll">See all ${CHANGES.length} changes</button>`:'');
+  const sa=$('#seeAll'); if(sa) sa.onclick=()=>openBlend('See all changes');
+}
+function openBlend(title){
+  $('#shBlend h3').textContent=title||'Blend';
+  $('#blendRows').innerHTML = CHANGES.map((c,i)=>`<div class="blend-row"><span class="nm">${c.part}<div class="small muted">${c.a} → ${c.b}</div></span>
+    <div class="seg"><button data-i="${i}" data-s="y" class="${blendPick[i]!=='h'?'on':''}">Yours</button><button data-i="${i}" data-s="h" class="${blendPick[i]==='h'?'on':''}">Hers</button></div></div>`).join('');
+  $$('#blendRows .seg button').forEach(b=>b.onclick=()=>{ blendPick[b.dataset.i]=b.dataset.s; [...b.parentNode.children].forEach(x=>x.classList.toggle('on',x===b)); });
+  openSheet('shBlend');
+}
+$('#blendBtn').onclick=()=>openBlend('Blend');
+$('#blendApply').onclick=()=>{ closeSheets(); const n=Object.values(blendPick).filter(v=>v==='h').length;
+  if(!n){ toast('No changes picked, so you\'re keeping yours.'); return; }
+  rerender($('#cmpStage'), `Blended: ${n} piece${n>1?'s':''} from Priya's look`);
+  setTimeout(()=>toast('Want a third opinion?',['Ask someone else',()=>go('share')]),2800); };
+$('#useHers').onclick=()=>{ $('#cmpL').className='av f-fb lk-4'; paintAvatars($('#compare')); $('#undoChip').classList.add('on'); toast("Main look updated to Priya's suggestion"); };
+$('#undoBtn').onclick=()=>{ $('#cmpL').className='av f-fb lk-2'; paintAvatars($('#compare')); $('#undoChip').classList.remove('on'); };
+$('#keepYours').onclick=()=>openSheet('shKeep');
+$('#keepSend').onclick=()=>{ closeSheets(); toast('Opening WhatsApp with your reply'); setTimeout(()=>go('detail'),900); };
+$('#rerender').onclick=()=>rerender($('#cmpStage'),'Poses re-matched across both halves');
+$$('#cmpStage .tap').forEach(t=>{ let lastTap=0; t.onclick=()=>{ const now=Date.now();
+  if(now-lastTap<300){ $('#compare').classList.toggle('chrome-off'); lastTap=0; return; } lastTap=now;
+  setTimeout(()=>{ if(lastTap && Date.now()-lastTap>=290){ const side=t.dataset.side; openSwap(CHANGES.slice(0,4).map(c=>({n:side==='hers'?c.b:c.a, c:side==='hers'?c.cb:c.ca, img:side==='hers'?c.img:null, part:c.part}))); $('#swapSub').textContent=(side==='hers'?"From Priya's half.":'From your half.')+' Pick a piece to swap.'; } },300); }; });
+$$('#cmpMode button').forEach(b=>b.onclick=()=>{ $$('#cmpMode button').forEach(x=>x.classList.toggle('on',x===b)); const sl=b.dataset.m==='slider';
+  $('#cmpStage').classList.toggle('slider',sl); $('#cmpStage').style.setProperty('--cut','50%'); $('#join').style.left='50%'; });
+(function joinDrag(){ const h=$('#join .handle'), st=$('#cmpStage'); let down=false;
+  h.addEventListener('pointerdown',e=>{ down=true; h.setPointerCapture(e.pointerId);
+    if(!st.classList.contains('slider')){ $$('#cmpMode button').forEach(x=>x.classList.toggle('on',x.dataset.m==='slider')); st.classList.add('slider'); } });
+  h.addEventListener('pointermove',e=>{ if(!down) return; const r=st.getBoundingClientRect(); const pct=Math.min(95,Math.max(5,(e.clientX-r.left)/r.width*100));
+    st.style.setProperty('--cut',pct+'%'); $('#join').style.left=pct+'%'; });
+  h.addEventListener('pointerup',()=>down=false);
+})();
+enter.compare = ()=>{ $('#compare').classList.remove('chrome-off'); renderStrip(); };
+
+/* boot */
+$$('.nav [data-go]').forEach(b=>b.onclick=e=>{e.stopPropagation();hist.length=0;go(b.dataset.go,false);});
+const valid = id => !!document.getElementById(id)?.classList.contains('screen');
+addEventListener('hashchange',()=>{ const id=location.hash.slice(1); if(valid(id)) go(id,false); });
+const startAt = new URLSearchParams(location.search).get('screen') || location.hash.slice(1);   // ?screen= lets an iframe pick a screen without scrolling its parent
+go(valid(startAt) ? startAt : 'lock', false);
+refreshShop();
+</script>
+</body>
+</html>

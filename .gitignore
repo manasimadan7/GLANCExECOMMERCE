@@ -1,0 +1,3 @@
+# Raw reference screenshots and the asset builder that crops them stay local.
+assets/src/
+tools/

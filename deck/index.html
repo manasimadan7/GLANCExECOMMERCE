@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glance AI Stylist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@300;400;500;600&family=Inter:wght@300;400;500;600&family=Instrument+Serif&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F2F1EE; --paper:#fff; --panel:#E6E3DD; --taupe:#C9C0B3; --ink:#141414; --ink2:#3B3A37; --muted:#8E8B84; --line:#DEDBD4;
+  --hl:#DCEBC4; --green:#6E9A1E; --lime:#A9CC4F; --forest:#123322;
+  --display:"Urbanist",Inter,sans-serif; --body:Inter,-apple-system,"Segoe UI",sans-serif;
+  --shadow:0 1px 2px rgba(0,0,0,.04),0 12px 32px rgba(0,0,0,.06);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+/* ---------- deck chrome ---------- */
+.slide{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6vh 6vw;
+  opacity:0;pointer-events:none;transform:translateX(40px);transition:opacity .5s ease,transform .6s cubic-bezier(.2,.8,.2,1)}
+.slide.on{opacity:1;pointer-events:auto;transform:none}
+.slide.past{transform:translateX(-40px)}
+.brand{position:fixed;top:28px;left:32px;display:flex;align-items:center;gap:9px;font:500 14px var(--display);z-index:10}
+.brand i{width:18px;height:18px;border-radius:50%;background:var(--ink);position:relative}
+.brand i::after{content:"";position:absolute;right:-3px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:var(--lime);border:2px solid var(--bg)}
+.count{position:fixed;right:32px;bottom:28px;font:500 13px var(--display);color:var(--muted);z-index:10}
+.count b{color:var(--ink);font-weight:500}
+.prog{position:fixed;left:32px;bottom:32px;display:flex;gap:6px;z-index:10}
+.prog button{width:8px;height:8px;border-radius:4px;background:var(--line);transition:.3s}
+.prog button.on{width:26px;background:var(--ink)}
+.navbtn{position:fixed;top:50%;width:44px;height:44px;margin-top:-22px;border-radius:50%;background:var(--paper);box-shadow:var(--shadow);display:grid;place-items:center;z-index:10;opacity:0;transition:.2s}
+body:hover .navbtn{opacity:.9}.navbtn:disabled{opacity:0!important}
+.navbtn.l{left:20px}.navbtn.r{right:20px}
+
+/* ---------- type ---------- */
+h1,h2{font-family:var(--display);font-weight:300;letter-spacing:-.04em;line-height:1.02;text-align:center}
+h1{font-size:clamp(56px,8vw,120px)}
+h2{font-size:clamp(40px,5vw,72px)}
+.hl{background:var(--hl);border-radius:999px;padding:0 .2em;margin:0 -.05em}
+.small{font:500 13px var(--display);color:var(--muted);letter-spacing:.04em;text-align:center}
+
+/* staggered entrance */
+.st{opacity:0;transform:translateY(14px);transition:opacity .6s,transform .7s cubic-bezier(.2,.8,.2,1)}
+.on .st{opacity:1;transform:none}
+.on .st.d1{transition-delay:.12s}.on .st.d2{transition-delay:.24s}.on .st.d3{transition-delay:.36s}.on .st.d4{transition-delay:.48s}.on .st.d5{transition-delay:.6s}
+
+/* ---------- 1 cover ---------- */
+.stage{position:relative;margin-top:5vh;width:min(1060px,90vw);height:34vh}
+.stage .slab{position:absolute;left:0;right:0;bottom:0;height:60%;background:var(--taupe);border-radius:999px}
+.stage img{position:absolute;left:9%;bottom:-1vh;height:40vh;filter:drop-shadow(0 18px 24px rgba(0,0,0,.18))}
+
+/* ---------- 2 prompt ---------- */
+.quote{font:300 clamp(30px,3.4vw,52px)/1.25 var(--display);letter-spacing:-.025em;text-align:center;max-width:1100px}
+.quote mark{color:inherit;border-radius:10px;padding:0 .1em;background:linear-gradient(var(--hl),var(--hl)) no-repeat 0 0/0% 100%;transition:background-size .9s cubic-bezier(.2,.8,.2,1)}
+.on .quote mark{background-size:100% 100%}
+.on .quote mark:nth-of-type(1){transition-delay:.5s}.on .quote mark:nth-of-type(2){transition-delay:.8s}.on .quote mark:nth-of-type(3){transition-delay:1.1s}.on .quote mark:nth-of-type(4){transition-delay:1.4s}
+
+/* ---------- 3 research pile ---------- */
+.pile{position:relative;margin-top:4vh;width:min(1240px,88vw);height:62vh;background:var(--panel);border-radius:40px;overflow:hidden}
+.art{position:absolute;left:var(--x);top:var(--y);width:210px;background:var(--paper);border-radius:16px;padding:12px 14px 14px;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.08);
+  transform:rotate(var(--r)) scale(.3);opacity:0;transition:transform .55s cubic-bezier(.34,1.56,.64,1),opacity .3s,box-shadow .2s}
+.on .art{transform:rotate(var(--r)) scale(1);opacity:1}
+.art:hover{z-index:20;transform:rotate(0) scale(1.07)!important;box-shadow:0 18px 40px rgba(0,0,0,.16);transition-delay:0s!important}
+.art small{display:flex;justify-content:space-between;align-items:center;font:600 10.5px var(--display);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.art small i{width:8px;height:8px;border-radius:50%}
+.art b{display:block;font:300 30px var(--display);color:var(--green);letter-spacing:-.04em;line-height:1;margin-top:8px}
+.art h5{font:500 15px/1.25 var(--display);letter-spacing:-.01em;margin-top:7px}
+.pop{position:fixed;inset:0;background:rgba(20,20,20,.3);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:50}
+.pop.on{display:flex}
+.pop .card{width:min(460px,90vw);background:var(--paper);border-radius:28px;padding:28px;animation:pi .35s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pi{from{transform:scale(.9);opacity:0}}
+.pop small{font:600 11px var(--display);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.pop h3{font:400 28px/1.1 var(--display);letter-spacing:-.03em;margin:8px 0 14px}
+.pop p{font-size:15px;line-height:1.55;color:var(--ink2)}
+.pop .so{margin-top:14px;background:var(--hl);border-radius:14px;padding:12px 14px;font-size:14.5px}
+.pop a{display:inline-block;margin-top:16px;font:500 14px var(--display);color:var(--forest)}
+
+/* ---------- 4 numbers ---------- */
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:6vh;width:min(1200px,88vw)}
+.num{background:var(--paper);border-radius:28px;padding:30px 26px;min-height:30vh;display:flex;flex-direction:column;box-shadow:var(--shadow)}
+.num b{font:300 clamp(56px,6vw,92px) var(--display);letter-spacing:-.05em;line-height:1}
+.num span{margin-top:auto;font:400 16px/1.35 var(--display);color:var(--ink2)}
+.num small{font:600 11px var(--display);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-top:10px}
+
+/* ---------- 5 insights ---------- */
+.ins{margin-top:5vh;width:min(1000px,88vw);display:flex;flex-direction:column}
+.ins div{display:flex;align-items:baseline;gap:28px;padding:2.2vh 0;border-top:1px solid var(--line);font:300 clamp(26px,2.8vw,40px)/1.15 var(--display);letter-spacing:-.03em}
+.ins div:last-child{border-bottom:1px solid var(--line)}
+.ins em{font:500 14px var(--display);font-style:normal;color:var(--green);width:28px;flex:none}
+
+.sub{font:300 clamp(17px,1.4vw,21px)/1.45 var(--display);color:var(--ink2);text-align:center;max-width:760px;margin-top:2vh}
+.ins span{flex:1}
+.ins b{font:300 clamp(30px,3vw,46px) var(--display);letter-spacing:-.04em;color:var(--green);text-align:right;line-height:1;min-width:150px}
+.ins b small{display:block;font:500 11px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.ins div{align-items:center}
+
+.iboxes{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:6vh;width:min(1240px,90vw)}
+.ibox{background:var(--paper);border-radius:28px;padding:24px 22px;min-height:42vh;display:flex;flex-direction:column;box-shadow:var(--shadow)}
+.ibox em{font:500 13px var(--display);font-style:normal;color:var(--green)}
+.ibox h4{font:300 clamp(22px,1.9vw,30px)/1.15 var(--display);letter-spacing:-.03em;margin-top:14px}
+.ibox b{margin-top:auto;font:300 clamp(44px,4vw,64px) var(--display);letter-spacing:-.05em;color:var(--green);line-height:1}
+.ibox small{font:500 11px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:8px}
+.ibox:nth-child(even){background:var(--panel);box-shadow:none}
+
+/* ---------- 5 choose a flow ---------- */
+.choose{display:flex;align-items:center;gap:3vw;margin-top:6vh}
+.ch{width:min(380px,32vw);background:var(--paper);border-radius:32px;padding:14px 14px 22px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:16px;text-align:left;transition:transform .25s,box-shadow .25s}
+.ch:hover{transform:translateY(-4px);box-shadow:0 20px 40px rgba(0,0,0,.1)}
+.ch .ph{height:38vh;border-radius:22px;background:#ddd center 20%/cover}
+.ch b{font:400 clamp(20px,1.7vw,26px)/1.2 var(--display);letter-spacing:-.02em;padding:0 8px}
+.chatph{background:#E7DDD3!important;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:24px}
+.chatph em{width:52%;flex:1;max-height:70%;border-radius:4px 16px 16px 16px;border:5px solid #fff;background:#ddd center 25%/cover;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+.chatph i{font:400 15px/1.4 var(--body);font-style:normal;background:#fff;border-radius:4px 16px 16px 16px;padding:12px 14px;max-width:80%;box-shadow:0 1px 1px rgba(0,0,0,.08)}
+.chatph::after{content:"";display:block}
+.or{font:300 22px var(--display);color:var(--muted)}
+
+/* ---------- 6/7 flows as phone screens ---------- */
+.flow{display:flex;gap:clamp(12px,1.6vw,26px);margin-top:6vh;align-items:flex-start;justify-content:center}
+.stp{display:flex;flex-direction:column;align-items:center;gap:14px;width:clamp(120px,11vw,160px);position:relative}
+.mp{width:100%;aspect-ratio:9/19;background:#111;border-radius:22px;padding:4px;box-shadow:0 10px 24px rgba(0,0,0,.12);position:relative;z-index:1}
+.scr{width:100%;height:100%;border-radius:18px;overflow:hidden;background:#fff;position:relative;font:9.5px/1.3 var(--body);color:#111}
+.stp .lb{font:500 clamp(13px,1vw,15px)/1.25 var(--display);text-align:center;letter-spacing:-.01em}
+.stp .n{font:500 11px var(--display);color:var(--muted)}
+/* intervention circle */
+.stp.int::before{content:"";position:absolute;left:-14px;right:-14px;top:-14px;height:calc((clamp(120px,11vw,160px) * 19 / 9) + 28px);border:2.5px dashed var(--lime);border-radius:36px;opacity:0;transform:scale(.9);transition:opacity .5s,transform .6s cubic-bezier(.34,1.56,.64,1);transition-delay:calc(var(--i) * .15s + .9s)}
+.on .stp.int::before{opacity:1;transform:none}
+.stp .tag{white-space:normal!important;text-align:center;line-height:1.2;height:auto!important;min-height:28px;padding:5px 12px 5px 4px!important;max-width:100%;border-radius:14px;background:var(--hl);display:inline-flex;align-items:center;gap:6px;font:500 12px var(--display);white-space:nowrap;opacity:0;transition:.5s;transition-delay:calc(var(--i) * .15s + 1.1s)}
+.stp .tag::before{content:"+";width:20px;height:20px;border-radius:50%;background:var(--lime);color:var(--forest);display:grid;place-items:center;font-weight:600}
+.on .stp .tag{opacity:1}
+.stp:not(.int) .tag{display:none}
+.stp:not(.int) .mp{opacity:.88}
+/* mini UI kit */
+.sb{height:14px;display:flex;justify-content:space-between;padding:3px 10px 0;font:600 7px var(--body)}
+.bgimg{position:absolute;inset:0;background:center 20%/cover}
+.shade{position:absolute;inset:0;background:linear-gradient(transparent 55%,rgba(0,0,0,.6))}
+.rail{position:absolute;right:6px;bottom:44px;display:flex;flex-direction:column;gap:9px;color:#fff;font-size:12px;text-align:center}
+.cap{position:absolute;left:8px;right:30px;bottom:12px;color:#fff;font-size:8.5px}
+.hdr{padding:6px 10px 6px;font:600 11px var(--body);border-bottom:1px solid #eee;display:flex;align-items:center;gap:6px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px}
+.grid3 span,.grid2 span{aspect-ratio:3/4;background:#eee center/cover}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px}
+.grid2 span{border-radius:8px;display:block}
+.grid2 em{display:block;font-style:normal;font-size:8px;margin-top:2px;color:#555}
+.toast{position:absolute;left:8px;right:8px;bottom:12px;background:#111;color:#fff;border-radius:8px;padding:7px 8px;font-size:8.5px}
+.sheet{position:absolute;left:0;right:0;bottom:0;height:62%;background:#fff;border-radius:14px 14px 0 0;padding:8px 9px}
+.sheet .grab{width:24px;height:3px;border-radius:2px;background:#ddd;margin:0 auto 7px}
+.cm{display:flex;gap:5px;margin-bottom:7px;font-size:8.5px}
+.cm i{width:14px;height:14px;border-radius:50%;background:#ddd;flex:none}
+.cm b{font-weight:600}
+.pdp{height:100%}.pdp .img{height:52%;background:#F1F0EE center/contain no-repeat;position:relative}
+.pdp .note{position:absolute;left:6px;bottom:6px;background:rgba(255,255,255,.9);border-radius:6px;padding:2px 5px;font-size:7.5px}
+.pdp .bd{padding:8px 9px}
+.pdp h6{font:600 10px var(--body);margin-bottom:2px}
+.sizes{display:flex;gap:4px;margin:7px 0}
+.sizes span{width:20px;height:18px;border:1px solid #ccc;border-radius:5px;display:grid;place-items:center;font-size:7.5px}
+.btn{background:#111;color:#fff;border-radius:8px;text-align:center;padding:7px;font-size:8.5px;font-weight:600}
+.chat{position:absolute;inset:0;background:#E7DDD3;display:flex;flex-direction:column}
+.chat .hdr{background:#F6F2EC;border:0}
+.chat .hdr i{width:16px;height:16px;border-radius:50%;background:#cbbfb2}
+.msgs{flex:1;padding:8px 7px;display:flex;flex-direction:column;gap:5px;overflow:hidden}
+.m{max-width:78%;background:#fff;border-radius:3px 10px 10px 10px;padding:5px 7px;font-size:8.5px;box-shadow:0 1px 1px rgba(0,0,0,.06)}
+.m.me{align-self:flex-end;background:#DCF3C8;border-radius:10px 3px 10px 10px}
+.m.pic{padding:3px}
+.m.pic span{display:block;width:62px;height:80px;border-radius:7px;background:#ddd center 20%/cover}
+.m small{display:block;color:#888;font-size:7px;text-align:right;margin-top:2px}
+.time{align-self:center;background:#F4EFE7;border-radius:6px;padding:2px 6px;font-size:7px;color:#777}
+.pics{display:flex;gap:3px}
+.pics span{width:30px!important;height:40px!important}
+.search{margin:6px 8px;height:20px;border-radius:10px;background:#f1f1f1;display:flex;align-items:center;padding:0 8px;font-size:8px;color:#555}
+.row{display:flex;align-items:center;gap:7px;padding:8px 9px;border-bottom:1px solid #f0f0f0}
+.row span{width:34px;height:40px;border-radius:7px;background:#F1F0EE center/cover;flex:none}
+.pill{display:inline-block;border-radius:6px;padding:2px 6px;font-size:7.5px;font-weight:600}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:12px}
+
+/* ---------- 8 lock-screen story ---------- */
+.story{display:grid;grid-template-columns:minmax(320px,1fr) auto;gap:5vw;align-items:center;width:min(1240px,90vw)}
+.script{align-self:center}
+.lines{margin-top:3vh;display:flex;flex-direction:column;gap:1.6vh;min-height:40vh;justify-content:flex-end}
+.lines p{font:300 clamp(18px,1.5vw,22px)/1.3 var(--display);letter-spacing:-.02em;color:var(--faint,#B9B6AF);transition:all .45s cubic-bezier(.2,.8,.2,1)}
+.lines p.now{font-size:clamp(30px,2.9vw,46px);line-height:1.12;color:var(--ink);letter-spacing:-.035em}
+.lines p.new{animation:lineIn .55s cubic-bezier(.2,.8,.2,1)}
+@keyframes lineIn{from{opacity:0;transform:translateY(16px)}}
+.lines p.gone{display:none}
+.sdots{display:flex;gap:5px;margin-top:4vh}
+.sdots i{width:6px;height:6px;border-radius:3px;background:var(--line);transition:.3s}
+.sdots i.on{width:20px;background:var(--lime)}
+.lsstage{position:relative;margin-right:220px}
+.lsbox{position:relative}
+.lsphone{width:440px;height:956px;border-radius:58px;overflow:hidden;position:relative;transform-origin:top left;box-shadow:0 0 0 10px #111,0 30px 60px rgba(0,0,0,.25);font-family:Inter,sans-serif;color:#fff}
+.lsphone *{transition:all .7s cubic-bezier(.2,.8,.2,1)}
+.wall{position:absolute;inset:0;background:radial-gradient(60% 45% at 20% 75%,rgba(120,90,220,.55),transparent 70%),radial-gradient(55% 40% at 85% 85%,rgba(230,160,190,.55),transparent 70%),radial-gradient(50% 35% at 10% 95%,rgba(90,130,230,.5),transparent 70%),linear-gradient(123.8deg,#111837 7%,#41439B 43%,#C59AC2 81%)}
+.wall.tex{background:url(../assets/story/puffer-wallpaper.png) center/cover;opacity:0}
+.island{position:absolute;left:153px;top:18px;width:134px;height:38px;border-radius:24px;background:#05060a;z-index:5}
+.sbar{position:absolute;right:36px;top:28px;font:600 12px Inter;display:flex;gap:10px;align-items:center}
+.sbar i{width:28px;height:13px;border-radius:4px;border:1.3px solid rgba(255,255,255,.5);position:relative}
+.sbar i::after{content:"";position:absolute;inset:2px 4px 2px 2px;background:#fff;border-radius:1.5px}
+.padlock{position:absolute;left:210px;top:88px;width:20px;height:25px}
+.padlock::before{content:"";position:absolute;left:4px;top:0;width:12px;height:13px;border:2.5px solid #fff;border-bottom:0;border-radius:6px 6px 0 0;box-sizing:border-box}
+.padlock::after{content:"";position:absolute;left:0;top:10px;width:20px;height:15px;background:#fff;border-radius:4px}
+.date{position:absolute;left:40px;width:360px;top:133px;text-align:center;font:500 23px/1.1 Inter}
+.clock{position:absolute;left:16px;width:408px;top:162px;text-align:center;font:300 112px/1.1 Inter;letter-spacing:-6px}
+.widget{position:absolute;left:40px;top:297px;width:360px;height:483px;border-radius:20px;overflow:hidden;background:rgba(255,255,255,.01);box-shadow:inset -4px -4px 4px rgba(85,85,85,.25),inset 0 4px 4px rgba(0,0,0,.25)}
+.widget>*{position:absolute}
+.slot{inset:0;border:2px dashed rgba(255,255,255,.45);border-radius:20px;display:grid;place-items:center;font:500 15px Inter;color:rgba(255,255,255,.6);box-shadow:none}
+.ai{inset:0;background:#333 center 18%/cover;opacity:0}
+.aitag{position:absolute;left:14px;top:14px;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);padding:6px 11px;border-radius:14px;font:500 12px Inter}
+.tiles{inset:0;display:grid;grid-template-columns:repeat(6,1fr);gap:3px;padding:3px;opacity:0}
+.tiles span{background:#333 center 18%/cover url(../assets/gen/person-tryon.png);border-radius:6px;position:relative}
+.tiles span::after{content:"₹";position:absolute;right:3px;bottom:2px;font:700 10px Inter;color:#fff;background:#C4553A;border-radius:4px;padding:0 3px}
+.room{left:-21px;top:-78px;width:401px;height:561px;object-fit:cover;opacity:0}
+.closet{left:-127px;top:131px;width:346px;height:346px;object-fit:cover;opacity:0;transform:translateX(-60px)}
+.avatar{left:150px;top:96px;width:255px;height:381px;object-fit:cover;object-position:right bottom;opacity:0;transform:translateY(30px)}
+.hey{left:31px;top:44px;font:32px "Instrument Serif",serif;color:#fff;opacity:0}
+.spot{width:30px;height:30px;border-radius:50%;border:1.5px solid rgba(255,255,255,.9);background:rgba(255,255,255,.25);opacity:0;transform:scale(.5)}
+.spot::after{content:"+";position:absolute;inset:0;display:grid;place-items:center;font:600 16px Inter;color:#fff}
+.spot.s1{left:250px;top:215px}.spot.s2{left:262px;top:262px}.spot.s3{left:272px;top:405px}
+.lens{left:225px;top:205px;width:110px;height:110px;border-radius:50%;border:3px solid #fff;background:url(../assets/story/puffer-wallpaper.png) center/260%;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;transform:scale(.4);display:grid;place-items:center}
+.lens span{font:600 34px Inter;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.5)}
+.pcard{position:absolute;left:40px;top:671px;width:360px;height:117px;border-radius:16px;background:#fff;border:1px solid #e2e7de;color:#20251f;opacity:0;transform:translateY(40px)}
+.pimg{position:absolute;left:10px;top:10px;width:84px;height:95px;border-radius:10px;background:#eee center/cover}
+.pinfo{position:absolute;left:104px;right:12px;top:10px;display:flex;justify-content:space-between;font:600 14px/18px Inter}
+.pinfo span{font-size:13px}
+.pcard p{position:absolute;left:104px;right:12px;top:33px;font:400 10.5px/14px Inter;color:#647060}
+.pacts{position:absolute;left:104px;right:10px;top:76px;display:flex;gap:4px}
+.pacts i{font:600 10px Inter;font-style:normal;height:28px;padding:0 7px;border-radius:7px;background:#eef0ea;display:grid;place-items:center;white-space:nowrap}
+.pacts .o{background:#fff;box-shadow:inset 0 0 0 1.3px #20251f}
+.pacts .g{background:#d5f588}
+.round{position:absolute;top:821px;width:62px;height:62px;border-radius:50%;background:rgba(30,30,40,.35);backdrop-filter:blur(10px)}
+.round.l{left:44px}.round.r{left:334px}
+.unlock{position:absolute;left:80px;width:280px;top:899px;text-align:center;font:500 14px Inter;color:rgba(255,255,255,.82)}
+.hbar{position:absolute;left:144px;top:935px;width:152px;height:5px;border-radius:3px;background:rgba(255,255,255,.96)}
+/* side props */
+.prop{position:absolute;opacity:0;transform:translateY(10px);transition:all .6s cubic-bezier(.2,.8,.2,1);z-index:3;pointer-events:none}
+.prop.eyes{left:calc(100% + 26px);top:30%;align-items:flex-start!important;display:flex;flex-direction:column;align-items:flex-end;gap:6px;font-size:30px}
+.prop.eyes em,.prop.ref em,.prop.stat em{font:500 12px var(--display);font-style:normal;color:var(--muted);letter-spacing:.02em}
+.prop.cost{left:calc(100% + 26px);top:30%;font:300 22px/1.4 var(--display);color:var(--ink2)}
+.prop.cost b{font-size:44px;color:#C4553A;font-weight:300}
+.prop.ref{left:calc(100% + 20px);top:10%;width:210px;background:#fff;border-radius:18px;padding:8px 8px 10px;box-shadow:var(--shadow);transform:rotate(-4deg) translateY(10px)}
+.prop.ref img{width:100%;border-radius:12px;display:block;margin-bottom:6px}
+.prop.stat{left:calc(100% + 26px);top:38%;width:150px;display:flex;flex-direction:column}
+.prop.stat b{font:300 54px var(--display);color:var(--green);letter-spacing:-.04em;line-height:1}
+/* ---- states (set on .lsstage) ---- */
+.s-ai .slot,.s-avatar .slot{opacity:0}
+.s-ai .ai{opacity:1}
+.s-privacy .ai{filter:blur(0)} .s-privacy .eyes{opacity:1;transform:none}
+.s-cost .tiles{opacity:1} .s-cost .cost{opacity:1;transform:none}
+.s-fade .ai,.s-fade .tiles{opacity:.25;filter:grayscale(1)}
+.s-avatar .ai,.s-avatar .tiles{opacity:0}
+.s-avatar .avatar,.s-avatar .hey{opacity:1;transform:none}
+.s-ref .ref{opacity:1;transform:rotate(-4deg)}
+.s-eye .avatar{transform:scale(1.05);filter:drop-shadow(0 0 22px rgba(213,245,136,.75))} .s-eye .stat{opacity:1;transform:none}
+.s-ask .avatar{filter:drop-shadow(0 0 0 transparent)}
+.s-spots .spot{opacity:1;transform:none;animation:pulseS 1.6s infinite}
+@keyframes pulseS{50%{box-shadow:0 0 0 10px rgba(255,255,255,0)}0%{box-shadow:0 0 0 0 rgba(255,255,255,.6)}}
+.s-card .widget{height:361px} .s-card .pcard{opacity:1;transform:none} .s-card .spot{opacity:0}
+.s-closet .closet{opacity:1;transform:none;top:86px;left:-157px}
+.s-room .room{opacity:1} .s-room .avatar,.s-room .closet,.s-room .hey{opacity:0}
+.s-room .widget{background:#fff}
+.s-lens .lens{opacity:1;transform:none}
+.s-tex .wall.tex{opacity:1}
+.s-done .lsphone{box-shadow:0 0 0 10px #111,0 30px 80px rgba(110,154,30,.35)}
+
+/* ---------- 9 product-card story ---------- */
+.cw{height:361px!important;background:#fff!important}
+.roomwrap{position:absolute;left:-21px;top:-98px;width:401px;height:601px}
+.roomwrap img{width:100%;height:100%;display:block}
+/* blinking eyelids, positioned on the eyes in avatar-room.png (683×1024) */
+.lid{position:absolute;height:2.1%;background:linear-gradient(#CF865F 70%,#2B1810 70%,#2B1810 100%);border-radius:40% 40% 45% 45%;transform-origin:top;transform:scaleY(0);animation:blink 4.2s infinite}
+.lid.l{left:44.6%;top:28.4%;width:5.4%}
+.lid.r{left:51.2%;top:28.3%;width:4.7%;animation-delay:.02s}
+@keyframes blink{0%,92%,100%{transform:scaleY(0)}95%{transform:scaleY(1)}97%{transform:scaleY(.2)}}
+.ring{position:absolute;border:2.5px dashed #d5f588;border-radius:50%;opacity:0;transform:scale(.7);transition:all .5s cubic-bezier(.34,1.56,.64,1);box-shadow:0 0 0 4px rgba(213,245,136,.15)}
+.ring.r0{left:128px;top:170px;width:110px;height:88px}
+.ring.r1{left:150px;top:250px;width:80px;height:46px}
+.ring.r2{left:140px;top:300px;width:90px;height:70px}
+/* card (Figma 8:78 / 8:92 / 6:75), 360 × 117 */
+.pc{position:absolute;left:0;top:0;width:360px;height:117px;border-radius:16px;background:#fff;border:1px solid #e2e7de;color:#20251f;font-family:Inter,sans-serif;transition:opacity .45s}
+.pc .pimg{position:absolute;left:10px;top:10px;width:84px;height:95px;border-radius:10px;background:#eee center/cover}
+.pc .pn{position:absolute;left:104px;top:10px;font:600 14px/18px Inter}
+.pc .pp{position:absolute;font:600 12px/17px Inter}
+.pc p{position:absolute;left:104px;top:33px;width:244px;font:400 10.5px/14px Inter;color:#647060}
+.pc.v1 .pp,.pc.v3 .pp{left:104px;top:82px}
+.pc.v2 .pp{right:12px;top:11px}
+.pc .pacts{position:absolute;left:auto;right:11px;top:76px;display:flex;gap:4px}
+.pc .pacts i{font:600 10px Inter;font-style:normal;height:28px;padding:0 8px;border-radius:7px;background:#f1f4ee;display:grid;place-items:center;white-space:nowrap}
+.pc .pacts .o{background:#fff;box-shadow:inset 0 0 0 1px #20251f}
+.pc .pacts .g{background:#d5f588}
+.pc .pacts.ic{top:75px}.pc .pacts.ic i{width:55px;height:30px;border-radius:8px;padding:0}
+.pc .pacts.ic img{display:block}
+.variants{position:relative;width:360px;height:117px}
+.variants .pc{opacity:0}
+.c-v1 .variants .v1,.c-v2 .variants .v2,.c-v3 .variants .v3{opacity:1}
+.cslot{position:absolute;left:40px;top:671px;transition:opacity .4s}
+.crowd{position:absolute;left:40px;top:470px;width:360px;height:330px;opacity:0;pointer-events:none}
+.crowd .pc{transform-origin:top left;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.cview{position:absolute;left:40px;top:671px;width:360px;height:117px;overflow:hidden;opacity:0;border-radius:16px}
+.ctrack{position:relative;display:flex;gap:12px;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.ctrack .pc{position:relative;flex:0 0 320px;width:320px}
+.ctrack .pc p{width:200px}
+.cdots{position:absolute;left:0;right:0;top:800px;display:flex;justify-content:center;gap:5px;opacity:0}
+.cdots i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.55);transition:.3s}
+.cdots i.on{width:18px;background:#d5f588}
+/* zoom panel: the card at 1.75×, floating over the phone with a soft scrim */
+.zoom{position:absolute;left:50%;top:62%;width:630px;height:205px;margin-left:-315px;z-index:6;opacity:0;transform:scale(.55) translateY(60px);transition:all .6s cubic-bezier(.2,.8,.2,1);pointer-events:none;filter:drop-shadow(0 24px 40px rgba(0,0,0,.25))}
+.zoom .variants{transform:scale(1.75);transform-origin:top left}
+.c-zoom .zoom{opacity:1;transform:none}
+.c-zoom .lsbox{filter:brightness(.55) saturate(.8)}
+.lsbox{transition:filter .5s}
+.c-wordy .zoom .v2 .pacts i{animation:wobble .5s 2;background:#FBE3DC}
+.c-wordy .zoom .v2 .pacts .g{background:#FBE3DC}
+@keyframes wobble{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+.c-rings .ring{opacity:1;transform:none}
+.c-crowd .cslot{opacity:0}.c-crowd .crowd{opacity:1}
+.c-crowd .cw{height:180px!important}
+.c-crowd .crowd .pc:nth-child(1){transform:translateY(0) scale(.98)}
+.c-crowd .crowd .pc:nth-child(2){transform:translateY(108px) scale(.98)}
+.c-crowd .crowd .pc:nth-child(3){transform:translateY(216px) scale(.98)}
+.c-scroll .cslot{opacity:0}.c-scroll .cview{opacity:1}
+.c-peek .ctrack{animation:peek 2.2s .6s 1}
+@keyframes peek{40%,60%{transform:translateX(-120px)}}
+.c-auto .cdots{opacity:1}
+.c-auto .ring.on{opacity:1;transform:none}
+
+/* ---------- 10/11 checkout + more: lock phone and embedded app share one spot ---------- */
+.dual{position:relative}
+.appbox{position:absolute;left:0;top:0;border-radius:52px;overflow:hidden;opacity:0;transition:opacity .5s;pointer-events:none}
+.appbox iframe{width:390px;height:844px;border:0;transform-origin:top left;background:transparent;display:block}
+.lockp{transition:opacity .5s}
+.lsstage[data-view=app] .appbox{opacity:1;pointer-events:auto}
+.lsstage[data-view=app] .lockp{opacity:0}
+.lcard{position:absolute;left:40px;top:671px}
+.lcard .pc{position:relative}
+.ktoast{position:absolute;left:50%;top:620px;transform:translate(-50%,10px);background:#20251f;color:#fff;font:600 13px Inter;padding:9px 14px;border-radius:12px;white-space:nowrap;opacity:0}
+.faceid{position:absolute;inset:0;background:rgba(10,12,8,.55);backdrop-filter:blur(14px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;opacity:0;font:600 18px Inter}
+.faceid span{width:84px;height:84px;border-radius:22px;border:3px solid #d5f588;position:relative;animation:fid 1.2s infinite}
+.faceid span::after{content:"";position:absolute;inset:24px 22px;border-bottom:3px solid #d5f588;border-radius:0 0 20px 20px}
+@keyframes fid{50%{transform:scale(.92)}}
+.friend{left:14px;top:14px;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.92);border-radius:20px;padding:5px 12px 5px 5px;font:600 12.5px Inter;color:#20251f;opacity:0;transform:translateY(-8px)}
+.friend span{width:26px;height:26px;border-radius:50%;background:#E8D9CC;color:#7a5a44;display:grid;place-items:center;font-size:12px}
+.replies{left:14px;right:14px;bottom:14px;display:flex;gap:8px;opacity:0;transform:translateY(8px)}
+.replies i{font:600 12.5px Inter;font-style:normal;color:#20251f;background:rgba(255,255,255,.92);border-radius:16px;padding:8px 12px}
+.replies i:first-child{background:#d5f588}
+.k-tap .lcard .pacts .g{animation:tap .9s 2}
+@keyframes tap{40%{transform:scale(.86);box-shadow:0 0 0 8px rgba(213,245,136,.45)}}
+.k-tap .ktoast{opacity:1;transform:translate(-50%,0)}
+.k-faceid .faceid{opacity:1}
+.m-friend .friend{opacity:1;transform:none}
+.m-replies .replies{opacity:1;transform:none}
+
+/* ---------- conclusion ---------- */
+.loopline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:5vh}
+.loopline span{height:40px;padding:0 16px;border-radius:20px;background:var(--paper);box-shadow:var(--shadow);display:flex;align-items:center;font:500 15px var(--display)}
+.loopline span.end{background:var(--forest);color:#fff}
+.loopline em{font-style:normal;color:var(--muted)}
+.thanks{position:absolute;left:7%;bottom:5vh;font:300 clamp(34px,3.4vw,52px) var(--display);letter-spacing:-.03em;color:#fff;z-index:2}
+
+/* ---------- divider + edges ---------- */
+.minis{display:flex;gap:10px;margin-top:6vh;flex-wrap:wrap;justify-content:center}
+.minis span{height:42px;padding:0 18px;border-radius:21px;background:var(--paper);box-shadow:var(--shadow);display:flex;align-items:center;font:500 15px var(--display)}
+.edges{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:5vh;width:min(1100px,88vw)}
+.ecol{background:var(--paper);border-radius:32px;padding:30px 32px;box-shadow:var(--shadow)}
+.ecol small{display:block;font:600 12px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--green);margin-bottom:10px}
+.ecol p{font:300 clamp(18px,1.5vw,22px)/1.3 var(--display);letter-spacing:-.02em;padding:1.3vh 0;border-top:1px solid var(--line)}
+.ecol.dark{background:var(--forest);color:#fff;box-shadow:none}
+.ecol.dark small{color:var(--lime)}
+.ecol.dark p{border-color:rgba(255,255,255,.12)}
+
+/* ---------- (legacy) journey ---------- */
+.jr{position:relative;margin-top:5vh;width:min(1240px,90vw);background:var(--paper);border-radius:36px;padding:4vh 30px 3.5vh;box-shadow:var(--shadow)}
+.jr svg{display:block;width:100%;height:16vh;overflow:visible}
+.steps{display:grid;gap:14px;margin-top:2vh}
+.steps div{font:500 clamp(15px,1.25vw,19px)/1.25 var(--display);letter-spacing:-.01em;text-align:center}
+.ivs{display:grid;gap:14px;margin-top:2.6vh}
+.iv{justify-self:center;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 6px;border-radius:18px;background:var(--hl);font:500 13.5px var(--display);opacity:0;transform:translateY(8px);transition:.5s}
+.iv::before{content:"+";width:24px;height:24px;border-radius:50%;background:var(--lime);color:var(--forest);display:grid;place-items:center;font-weight:600}
+.on .iv{opacity:1;transform:none;transition-delay:1.2s}
+.blank{visibility:hidden}
+
+/* ---------- 8 lock screen ---------- */
+.ls{display:flex;align-items:center;gap:5vw;margin-top:3vh}
+.ls ul{list-style:none;display:flex;flex-direction:column;gap:3vh;font:300 clamp(22px,2vw,30px) var(--display);letter-spacing:-.02em}
+.ls ul.l{text-align:right}
+.ls li small{display:block;font:500 12px var(--display);letter-spacing:.07em;text-transform:uppercase;color:var(--green);margin-bottom:4px}
+.phone{width:410px;height:864px;transform-origin:center;flex:none}
+.phone iframe{width:410px;height:864px;border:0;background:transparent}
+.phone-box{flex:none;position:relative}
+</style>
+</head>
+<body>
+
+<div class="brand"><i></i>Glance · AI Stylist</div>
+<div class="prog" id="prog"></div>
+<div class="count" id="count"></div>
+<button class="navbtn l" id="prev" aria-label="Previous slide"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg></button>
+<button class="navbtn r" id="next" aria-label="Next slide"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button>
+
+<!-- 1 -->
+<section class="slide" id="cover">
+  <h1 class="st">Two seconds to<br><span class="hl">see yourself</span> in it</h1>
+  <div class="stage st d2"><div class="slab"></div><img src="../assets/gen/cut-pink.png" alt=""></div>
+</section>
+
+<!-- 2 -->
+<section class="slide" id="prompt">
+  <p class="small st">The prompt</p>
+  <p class="quote st d1" style="margin-top:4vh">Design an AI stylist that <mark>lives on the lock screen</mark>, shows a look <mark>generated on them</mark>, <mark>picked for their day</mark>, and takes them from <mark>“that’s me” to “I’ll buy it”</mark>.</p>
+</section>
+
+<!-- 3 -->
+<section class="slide" id="research">
+  <h2 class="st">What I <span class="hl">read</span></h2>
+  <p class="sub st d1">I wanted to understand the psychology and behaviour around buying clothes, and what it means to interact with her in this space.</p>
+  <div class="pile st d2" id="pile"></div>
+</section>
+
+<!-- 4: insights + numbers -->
+<section class="slide" id="insights">
+  <h2 class="st">What it <span class="hl">means</span></h2>
+  <div class="iboxes">
+    <div class="ibox st d1"><em>01</em><h4>Relevance beats reach</h4><b>11%</b><small>Myntra · conversion</small></div>
+    <div class="ibox st d2"><em>02</em><h4>She trusts what looks like her</h4></div>
+    <div class="ibox st d3"><em>03</em><h4>Fit, not taste, is the blocker</h4><b>40%</b><small>Zalando · fewer returns</small></div>
+    <div class="ibox st d4"><em>04</em><h4>Every outfit gets a second opinion</h4></div>
+    <div class="ibox st d5"><em>05</em><h4>Habit, only when it serves a goal</h4><b>14%</b><small>Duolingo · retention</small></div>
+  </div>
+</section>
+
+<!-- 5: choose a flow -->
+<section class="slide" id="flows">
+  <h2 class="st">Let’s look at an <span class="hl">existing flow</span></h2>
+  <div class="choose">
+    <button class="ch st d1" data-go="reel"><span class="ph" style="background-image:url(../assets/people/softboy-reel.png)"></span><b>Discovery through social media</b></button>
+    <span class="or st d2">or</span>
+    <button class="ch st d3" data-go="mum"><span class="ph chatph"><em style="background-image:url(../assets/people/pearl-tailoring.png)"></em><i>Wear something like this for Rhea’s farewell?</i></span><b>What if her mum sends her a look?</b></button>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="slide" id="reel">
+  <h2 class="st">Discovery through <span class="hl">social media</span></h2>
+  <div class="flow st d1" id="flowReel"></div>
+</section>
+
+<!-- 7 -->
+<section class="slide" id="mum">
+  <h2 class="st">Mum sends a <span class="hl">look</span></h2>
+  <div class="flow st d1" id="flowMum"></div>
+</section>
+
+<!-- 8: the lock screen, told click by click -->
+<section class="slide" id="lock" data-steps>
+  <div class="story">
+    <div class="script">
+      <p class="small" style="text-align:left">The lock screen</p>
+      <div class="lines" id="lines"></div>
+      <div class="sdots" id="sdots"></div>
+    </div>
+    <div class="lsstage">
+      <!-- side props -->
+      <div class="prop eyes"><span>👀</span><span>👀</span><em>Seen by anyone nearby</em></div>
+      <div class="prop cost"><b>₹</b> × 3 looks<br>× every user<br>× every day</div>
+      <div class="prop ref"><img src="../assets/story/dressup-ref.png" alt="Dress-up game reference"><em>The dress-up games we grew up with</em></div>
+      <div class="prop stat"><b>11%</b><em>higher conversion when it’s on you</em></div>
+      <!-- the phone (Figma frame 440 × 956) -->
+      <div class="lsbox" id="lsbox"><div class="lsphone" id="lsphone">
+        <div class="wall"></div><div class="wall tex"></div>
+        <div class="island"></div>
+        <div class="sbar"><span>5G</span><i></i></div>
+        <div class="padlock"></div>
+        <div class="date">Tuesday, June 9</div>
+        <div class="clock">9:41</div>
+        <div class="widget">
+          <div class="slot">Widget</div>
+          <div class="ai" style="background-image:url(../assets/gen/person-tryon.png)"><span class="aitag">AI render of you</span></div>
+          <div class="tiles" id="tiles"></div>
+          <img class="room" src="../assets/story/avatar-room.png" alt="">
+          <img class="closet" src="../assets/story/closet.png" alt="">
+          <img class="avatar" src="../assets/story/avatar-puffer.png" alt="Her avatar">
+          <div class="hey">hey girly</div>
+          <span class="spot s1"></span><span class="spot s2"></span><span class="spot s3"></span>
+          <div class="lens"><span>?</span></div>
+        </div>
+        <div class="pcard">
+          <div class="pimg" style="background-image:url(../assets/story/puffer-product.png)"></div>
+          <div class="pinfo"><b>Cloud Puffer</b><span>₹3,990</span></div>
+          <p>A soft, oversized puffer for your avatar. Sage green, made for everyday adventures.</p>
+          <div class="pacts"><i class="o">Wear on avatar</i><i>Wishlist</i><i>Send</i><i class="g">Add to cart</i></div>
+        </div>
+        <div class="round l"></div><div class="round r"></div>
+        <div class="unlock">Swipe up to unlock</div><div class="hbar"></div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 9: zoom into the product card -->
+<section class="slide" id="card" data-steps>
+  <div class="story">
+    <div class="script">
+      <p class="small" style="text-align:left">The product card</p>
+      <div class="lines"></div>
+      <div class="sdots"></div>
+    </div>
+    <div class="lsstage">
+      <div class="zoom"><div class="variants"></div></div>
+      <div class="lsbox"><div class="lsphone">
+        <div class="wall tex" style="opacity:1"></div>
+        <div class="island"></div>
+        <div class="sbar"><span>5G</span><i></i></div>
+        <div class="padlock"></div>
+        <div class="date">Tuesday, June 9</div>
+        <div class="clock">9:41</div>
+        <div class="widget cw">
+          <div class="roomwrap"><img src="../assets/story/avatar-room.png" alt="Her avatar in her room"><span class="lid l"></span><span class="lid r"></span></div>
+          <span class="ring r0"></span><span class="ring r1"></span><span class="ring r2"></span>
+        </div>
+        <div class="cslot"><div class="variants"></div></div>
+        <div class="crowd"></div>
+        <div class="cview"><div class="ctrack"></div></div>
+        <div class="cdots"></div>
+        <div class="round l"></div><div class="round r"></div>
+        <div class="unlock">Swipe up to unlock</div><div class="hbar"></div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 10: checkout -->
+<section class="slide" id="checkout" data-steps data-pre="k-">
+  <div class="story">
+    <div class="script"><p class="small" style="text-align:left">Checkout</p><div class="lines"></div><div class="sdots"></div></div>
+    <div class="lsstage"><div class="dual"><div class="lockslot"></div>
+      <div class="appbox"><iframe src="../?embed&amp;screen=cart" title="Glance app prototype"></iframe></div></div></div>
+  </div>
+</section>
+
+<!-- 11: what ifs + unaddressed edge cases -->
+<section class="slide" id="edges">
+  <h2 class="st">What ifs, and what’s <span class="hl">still open</span></h2>
+  <div class="edges">
+    <div class="ecol st d1"><small>What if…</small>
+      <p>…the avatar doesn’t feel like her?</p>
+      <p>…it fits the avatar, but not her?</p>
+      <p>…there’s nothing on her calendar?</p>
+      <p>…a friend’s pick isn’t her taste at all?</p>
+      <p>…she wants to see it on a real body first?</p>
+    </div>
+    <div class="ecol dark st d2"><small>Unaddressed edge cases</small>
+      <p>A shared or family phone shows her avatar to everyone</p>
+      <p>Her body changes, and the avatar doesn’t keep up</p>
+      <p>The piece sells out after she’s styled and shared it</p>
+      <p>An S isn’t an S across every brand</p>
+      <p>Screen readers and colour-blind users on the lock widget</p>
+      <p>Too many friends sending too many looks</p>
+    </div>
+  </div>
+</section>
+
+<!-- 12: divider -->
+<section class="slide" id="rounding">
+  <p class="small st">Almost there</p>
+  <h1 class="st d1" style="margin-top:3vh;font-size:clamp(48px,6.4vw,96px)">Rounding off the app with<br>a few <span class="hl">miscellaneous</span> features</h1>
+  <div class="minis st d2"><span>Social media, linked up</span><span>Friends on the lock screen</span><span>Reels in the app</span></div>
+</section>
+
+<!-- 13: more features -->
+<section class="slide" id="more" data-steps data-pre="m-">
+  <div class="story">
+    <div class="script"><p class="small" style="text-align:left">More of Glance</p><div class="lines"></div><div class="sdots"></div></div>
+    <div class="lsstage"><div class="dual"><div class="lockslot"></div>
+      <div class="appbox"><iframe src="../?embed&amp;screen=insta" title="Glance app prototype"></iframe></div></div></div>
+  </div>
+</section>
+
+<!-- 14: conclusion -->
+<section class="slide" id="end">
+  <h1 class="st" style="font-size:clamp(48px,6.6vw,100px)">From <span class="hl">“that’s me”</span><br>to “I’ll buy it”</h1>
+  <div class="loopline st d2">
+    <span>A moment in her day</span><em>→</em><span>On her avatar</span><em>→</em><span>Made hers</span><em>→</em><span>A second opinion</span><em>→</em><span>Fit she trusts</span><em>→</em><span class="end">Bought</span>
+  </div>
+  <div class="stage st d3" style="height:26vh;margin-top:7vh"><div class="slab"></div><img src="../assets/gen/cut-pink.png" alt="" style="left:auto;right:9%;height:29vh"><p class="thanks">Thank you</p></div>
+</section>
+
+<div class="pop" id="pop"><div class="card" id="popCard"></div></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+
+/* ---------- research (from glance_ai_stylist_research.md) ---------- */
+const C={rel:'#A9CC4F',av:'#7FA7D9',fit:'#E0A458',soc:'#D98CA6',tr:'#9C86D6',rep:'#8C8C88',gam:'#E07A5F',app:'#4FA39A'};
+const A=[
+ ['rel','Karix','Myntra AI try-on','11%','A selfie placed shoppers into the product, tied to race day.','Lead with her photo and her moment.','https://www.karix.com/case-studies/myntra-drove-11-percent-higher-conversions-ai-powered-virtual-try-on'],
+ ['av','Varpra Labs','Myntra virtual try-on','','Seeing yourself beats seeing a model.','A believable avatar, not a model.','https://labs.varpra.com/case-study/ai-and-ml-in-myntras-virtual-try-on-experience/'],
+ ['app','ET Enterprise AI','Myntra My Stylist','','Users bring screenshots in for suggestions.','The app is a styling studio.','https://enterpriseai.economictimes.indiatimes.com/news/case-studies/myntra-integrates-ai-as-the-core-of-fashion-e-commerce-operations/126121744'],
+ ['fit','Zalando','Rewriting fit','40%','Up to 40% fewer jeans returns in virtual fitting pilots.','Pair the look with fit signals.','https://corporate.zalando.com/en/fashion/rewriting-rules-fit-europe-3-key-takeaways-cphfw-aw26'],
+ ['fit','NVIDIA','Zalando 3D twins','+3–4%','Richer 3D views lifted add-to-cart.','Show drape, not a flat image.','https://www.nvidia.com/en-eu/case-studies/zalando-allsides-3d-digital-twins/'],
+ ['fit','MDPI','AI try-on study','','Usefulness, realism and trust drive purchase.','Believable beats novel.','https://www.mdpi.com/2071-1050/17/7/2789'],
+ ['av','T&F','3D self-avatar try-on','','Self-avatars sway decisions; flattery breaks trust.','Realistic, not idealised.','https://www.tandfonline.com/doi/full/10.1080/10447318.2026.2655928'],
+ ['av','arXiv','Public 3D try-on','','Realistic avatars raise trust and intent.','Let her tune the avatar.','https://arxiv.org/pdf/2608.23345.pdf'],
+ ['soc','UAD','TikTok commerce','','Interaction raises perceived value.','Sharing: private and optional.','https://journal2.uad.ac.id/index.php/ijio/management/settings/website/index.php/commicast/article/view/15819'],
+ ['soc','SAGE','Live shopping','','Read for social validation before buying.','Keep the friend in WhatsApp.','https://journals.sagepub.com/doi/abs/10.1177/21582440251375733'],
+ ['rel','Atlantis','TikTok fashion content','','Content and reviews lift intent.','Say why a look was picked.','https://download.atlantis-press.com/proceedings/gcbme-25/126028950'],
+ ['tr','PLOS ONE','Short-video fashion','','Media interaction lifts purchase intent.','Meet her in reels.','https://journals.plos.org/plosone/article/file?id=10.1371/journal.pone.0273968&type=printable'],
+ ['tr','AnyMind','SHEIN influencers','','Hauls, creators, viral formats.','Tie trends to her wardrobe.','https://anymindgroup.com/news/case-study/12943/'],
+ ['tr','SciELO','SHEIN on TikTok','','Urgency drives spikes, costs trust.','Trends as context, not pressure.','http://www.scielo.org.co/scielo.php?script=sci_abstract&pid=S1692-25222026000200004&lng=en'],
+ ['tr','Adgully','NEWME AI campaign','','AI visuals as everyday identity.','Frame looks around her life.','https://www.adgully.com/post/21924/newme-launches-first-ai-led-digital-brand-campaign-newmeeveryday'],
+ ['tr','Google Play','NEWME app','','Benchmark for everyday tone.','Speak in occasions.','https://play.google.com/store/apps/details?id=com.newme.mobile&hl=en_IN'],
+ ['rep','MSI','Ad wear-out','','Repetition tips into wear-out.','Rotate context, not product.','https://msi.org/working-papers/advertising-repetition-a-critical-review-of-wearin-and-wearout/'],
+ ['rep','T&F','Mental satiation','','Imagining a product too often kills it.','Don’t repeat the same piece.','https://www.tandfonline.com/doi/full/10.1080/02650487.2026.2677440'],
+ ['gam','Duolingo','Streaks','+14%','Streak Wager lifted Day-7 retention.','Progress toward a real goal.','https://blog.duolingo.com/how-streaks-keep-duolingo-learners-committed-to-their-language-goals/'],
+ ['gam','DiVA','Gamification study','','Novelty fades; dark patterns backfire.','Calm nudges only.','https://www.diva-portal.org/smash/get/diva2:1866808/FULLTEXT01.pdf'],
+];
+(function pile(){
+  const cols=5, rows=Math.ceil(A.length/cols);
+  $('#pile').innerHTML=A.map(([t,pub,h,stat],i)=>{ const c=i%cols, r=Math.floor(i/cols), jx=((i*37)%11-5)*6, jy=((i*53)%9-4)*6;
+    const x=`clamp(14px, calc(${(c+.5)/cols*100}% - 105px + ${jx}px), calc(100% - 224px))`, y=`calc(${4 + r*(72/(rows-1))}% + ${jy}px)`;
+    return `<button class="art" data-i="${i}" style="--x:${x};--y:${y};--r:${((i*29)%9-4)*1.7}deg;transition-delay:${200+i*45}ms"><small>${pub}<i style="background:${C[t]}"></i></small>${stat?`<b>${stat}</b>`:''}<h5>${h}</h5></button>`; }).join('');
+  $$('.art').forEach(el=>el.onclick=()=>{ const [,pub,h,stat,f,so,url]=A[el.dataset.i];
+    $('#popCard').innerHTML=`<small>${pub}</small><h3>${h}${stat?` · <span style="color:var(--green)">${stat}</span>`:''}</h3><p>${f}</p><div class="so">${so}</div><a href="${url}" target="_blank" rel="noopener">Source ↗</a>`;
+    $('#pop').classList.add('on'); });
+  $('#pop').onclick=e=>{ if(e.target.id==='pop') $('#pop').classList.remove('on'); };
+})();
+
+/* ---------- existing flows as mini phone screens; iv = where Glance steps in (circled) ---------- */
+/* Only the real-people photos (assets/people) are used here, no Glance app imagery.
+   crop(file, zoom%, x%, y%) frames one part of a photo as a "product" or thumbnail. */
+const PEO='../assets/people/';
+const crop=(f,z,x,y)=>`background:#ddd url(${PEO}${f}) ${x}% ${y}%/${z}% auto no-repeat`;
+const SB='softboy-reel.png', PE='pearl-tailoring.png', AB='all-black.png';
+const PLAID=crop(SB,330,86,31), STRIPE=crop(SB,330,8,0), SWEATER=crop(SB,446,6,64), DENIM=crop(SB,335,85,74), CENTRE=crop(SB,240,46,100);
+const BLAZER=crop(PE,152,52,100), PEARL=crop(PE,170,50,30), SUIT=crop(AB,258,49,50), SUIT2=crop(AB,200,50,20);
+const sb='<div class="sb"><span>9:41</span><span>●●● ▮</span></div>';
+const IV='Maybe we can intervene here';
+const FLOWS={
+  flowReel:[
+    {lb:'Sees an outfit in a reel', s:`<div class="bgimg" style="background-image:url(${PEO}${SB})"></div><div class="shade"></div><div class="rail"><span>♡</span><span>💬</span><span>➤</span><span>⌑</span></div><div class="cap"><b>@creator</b> soft boy style 🤍</div>`},
+    {lb:'Saves it', iv:1, s:`${sb}<div class="hdr">Saved</div><div class="grid3">${[`background:url(${PEO}${SB}) center/cover`,PLAID,`background:url(${PEO}${PE}) center 20%/cover`,STRIPE,SUIT,SWEATER,DENIM,PEARL,CENTRE].map(st=>`<span style="${st}"></span>`).join('')}</div><div class="toast">Saved · 1 of 214 in “Fits”</div>`},
+    {lb:'Can’t find it', s:`<div class="bgimg" style="background-image:url(${PEO}${SB});filter:brightness(.6)"></div><div class="sheet"><div class="grab"></div><div class="cm"><i></i><span><b>riya</b> link pls 😭</span></div><div class="cm"><i></i><span><b>sana.k</b> where’s the shirt from??</span></div><div class="cm"><i></i><span><b>meh_ak</b> need this</span></div><div class="cm"><i></i><span><b>@creator</b> it’s old sorry!</span></div></div>`},
+    {lb:'Finds a lookalike', iv:1, s:`${sb}<div class="pdp"><div class="img" style="${PLAID}"><span class="note">Model is 6′0″, wears M</span></div><div class="bd"><h6>Plaid overshirt</h6>₹2,490<div class="sizes"><span>S</span><span>M</span><span>L</span><span>?</span></div><div class="btn">Add to bag</div></div></div>`},
+    {lb:'Asks her sister', iv:1, s:`<div class="chat">${sb}<div class="hdr"><i></i>Didi</div><div class="msgs"><div class="m me pic"><span style="${PLAID}"></span></div><div class="m me">would this suit me?<small>6:02 pm ✓✓</small></div><span class="time">3 hours later</span><div class="m">depends on the fit?</div></div></div>`},
+    {lb:'Abandons or returns', iv:1, s:`${sb}<div class="hdr">Bag</div><div class="row"><span style="${PLAID}"></span><div>Plaid overshirt<br><b>₹2,490</b> · M</div></div><div style="padding:9px"><span class="pill" style="background:#FBE3DC;color:#A3412B">Return requested · didn’t fit</span></div><div class="center" style="inset:auto 0 12px 0;color:#888">Still in your bag 4 days later</div>`},
+  ],
+  flowMum:[
+    {lb:'Mum forwards a photo', iv:1, s:`<div class="chat">${sb}<div class="hdr"><i></i>Mummy</div><div class="msgs"><span class="time">Forwarded</span><div class="m pic"><span style="background-image:url(${PEO}${PE})"></span></div><div class="m">Wear something like this for Rhea’s farewell?<small>7:15 pm</small></div></div></div>`},
+    {lb:'Can’t picture it on her', s:`<div class="chat">${sb}<div class="hdr"><i></i>Mummy</div><div class="msgs"><div class="m pic"><span style="background-image:url(${PEO}${PE})"></span></div><div class="m me">hmm not sure it’s me 😅<small>7:21 pm ✓✓</small></div><div class="m">it’ll look nice beta</div><div class="m me">can’t picture it on me</div></div></div>`},
+    {lb:'Hunts for similar', iv:1, s:`${sb}<div class="search">⌕ blazer and white shirt women</div><div class="grid2">${[[BLAZER,'Grey blazer'],[SUIT,'Black suit'],[PEARL,'Bow blouse'],[SUIT2,'Double-breasted']].map(([st,n])=>`<div><span style="${st}"></span><em>${n}</em></div>`).join('')}</div>`},
+    {lb:'WhatsApp back-and-forth', iv:1, s:`<div class="chat">${sb}<div class="hdr"><i></i>Mummy</div><div class="msgs"><div class="m me pic pics"><span style="${BLAZER}"></span><span style="${SUIT}"></span><span style="${PEARL}"></span></div><div class="m">the first one?</div><div class="m me">that’s on a model though</div><div class="m">then the black one</div><span class="time">next day</span><div class="m me">still not sure 🙃</div></div></div>`},
+    {lb:'Last-minute compromise', iv:1, s:`${sb}<div class="center"><span style="width:34px;height:34px;border-radius:50%;background:#DCEBC4;display:grid;place-items:center;font-size:16px">✓</span><b style="font-size:10px">Order placed</b><span style="color:#666">Express delivery +₹199<br>Arrives Saturday, 9 am</span><span class="pill" style="background:#f2f2f2;color:#555;margin-top:6px">or re-wears something safe</span></div>`},
+  ],
+};
+Object.entries(FLOWS).forEach(([id,steps])=>{ let k=0;
+  document.getElementById(id).innerHTML = steps.map((s,i)=>`<div class="stp ${s.iv?'int':''}" style="--i:${s.iv?k++:0}"><div class="mp"><div class="scr">${s.s}</div></div><div class="lb">${s.lb}</div><span class="tag">${s.iv?IV:''}</span></div>`).join(''); });
+document.addEventListener('click',e=>{ const g=e.target.closest('[data-go]'); if(g) show(slides.findIndex(s=>s.id===g.dataset.go)); });
+
+/* ---------- journeys: y = how she feels (0 good … 1 bad); iv = where Glance steps in ---------- */
+const J={
+  reel:{s:['Sees a top in a reel','Saves it','Can’t find it','Finds a lookalike','Asks her sister','Abandons or returns'], y:[.1,.25,.85,.55,.7,.95],
+        iv:{1:'Share to Glance',3:'See it on her',4:'Ask with her in it',5:'Resurface for a moment'}},
+  mum:{s:['Mum forwards a photo','Can’t picture it on her','Hunts for similar','WhatsApp back-and-forth','Last-minute compromise'], y:[.25,.65,.55,.9,.75],
+        iv:{0:'Import to her avatar',2:'Hers vs. Mum’s',3:'Send her avatar back',4:'Morning-of lock screen'}},
+};
+function drawJourney(el){
+  const j=J[el.dataset.j], n=j.s.length;
+  el.innerHTML=`<svg></svg><div class="steps" style="grid-template-columns:repeat(${n},1fr)">${j.s.map(s=>`<div>${s}</div>`).join('')}</div>
+    <div class="ivs" style="grid-template-columns:repeat(${n},1fr)">${j.s.map((_,i)=>j.iv[i]?`<span class="iv">${j.iv[i]}</span>`:'<span class="blank"></span>').join('')}</div>`;
+  const svg=el.querySelector('svg'), W=svg.clientWidth||1000, H=svg.clientHeight||140, pts=j.y.map((y,i)=>[(i+.5)/n*W, 10+y*(H-20)]);
+  let d=`M${pts[0]}`; for(let i=1;i<n;i++){ const [x0,y0]=pts[i-1],[x1,y1]=pts[i],cx=(x0+x1)/2; d+=` C${cx},${y0} ${cx},${y1} ${x1},${y1}`; }
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.innerHTML=`<path d="${d}" fill="none" stroke="#141414" stroke-width="2"/>`+pts.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="7" fill="#fff" stroke="${j.y[i]>.8?'#C4553A':'#141414'}" stroke-width="3"/>`).join('');
+}
+
+/* ---------- lock-screen story: each step = one sentence + a phone state ---------- */
+const STORY=[
+  ['Let’s start with the lock screen.',                                        ''],
+  ['We could use an AI image of her…',                                         'ai'],
+  ['…but isn’t that a big privacy breach?',                                     'ai privacy'],
+  ['And do we really want to pay for a personalised generation, for every user, every day?', 'ai cost'],
+  ['Could we do something cheaper, with the same impact?',                       'ai cost fade'],
+  ['Hmm… what about avatars?',                                                  'avatar ref'],
+  ['The research says appeal sells. If it looks good on her avatar, we’ve caught her eye.', 'avatar eye'],
+  ['So the avatar goes here. But how does she see the products?',                'avatar ask'],
+  ['Tap on the clothing?',                                                      'avatar spots'],
+  ['Or show them on their own. Definitely on their own, in full view.',          'avatar card'],
+  ['It’s looking kind of empty. Let’s give our avatar a background.',            'avatar card closet'],
+  ['A room of her own.',                                                        'avatar card room'],
+  ['But she doesn’t know what this fabric is like…',                            'avatar card room lens'],
+  ['…so make it the wallpaper behind the widget.',                              'avatar card room tex'],
+  ['Yup, that works.',                                                          'avatar card room tex done'],
+];
+/* ---------- product-card story ---------- */
+const CARD_STORY=[
+  ['Let’s zoom into the product card.',                                            'v1'],
+  ['It looks pretty clean…',                                                        'v1 zoom'],
+  ['…but she needs options to save, share and add to cart.',                        'v2 zoom'],
+  ['Hmm, too wordy.',                                                               'v2 zoom wordy'],
+  ['Yeah, that’s better.',                                                          'v3 zoom'],
+  ['But she’s wearing more than one piece. How do we show them all?',               'v3 rings'],
+  ['All on screen at once?',                                                        'crowd'],
+  ['A swipeable scroll?',                                                           'v3 scroll peek'],
+  ['An indicator and auto-scroll is the best bet. Yeah.',                           'v3 scroll auto'],
+];
+/* ---------- checkout + more-features stories: 'lock' steps use the deck-built lock screen,
+   'app' steps show the real prototype in an iframe and drive it (third item = what to do in the app) ---------- */
+const appq=(a,s)=>a.document.querySelector(s);
+const CHECKOUT_STORY=[
+  ['From the lock screen to checkout.',                           'lock'],
+  ['She taps add to cart, right on the lock screen.',             'lock tap'],
+  ['One glance to unlock, and she’s in her bag.',                 'lock faceid'],
+  ['Her size is already picked, from her avatar.',                'app', a=>a.go('cart')],
+  ['Unsure about fit? She checks it on her avatar first.',        'app', a=>{ a.go('detail'); a.openSheet('shSize'); }],
+  ['A second opinion, without leaving WhatsApp.',                 'app', a=>{ a.go('share'); a.openSys('Priya'); }],
+  ['One tap with UPI. Nothing to fill in.',                       'app', a=>{ a.go('cart'); appq(a,'#payBtn').click(); }],
+  ['Delivered by Friday, and already in her avatar’s wardrobe.',  'app', a=>{ a.go('cart'); a.openSheet('shDone'); }],
+];
+const flipReel=(a,on)=>{ const c=appq(a,'#deck .card:last-child'); if(c && c.classList.contains('show-me')!==on) c.querySelector('.onme')?.click(); };
+const MORE_STORY=[
+  ['Social media, linked up. She spots a look in a reel…',        'app', a=>a.go('insta')],
+  ['…shares it straight to Glance…',                              'app', a=>{ a.go('insta'); a.openSheet('shIg'); }],
+  ['…and sees it on her avatar, matched in her size.',            'app', a=>a.go('import')],
+  ['Friends on the lock screen. Priya styled a look for her.',    'lock friend'],
+  ['She replies in one tap. No app, no typing.',                  'lock friend replies'],
+  ['Reels in the app. Real people, real outfits.',                'app', a=>{ a.go('reel'); setTimeout(()=>flipReel(a,false),300); }],
+  ['One tap to see it on her.',                                   'app', a=>{ a.go('reel'); setTimeout(()=>flipReel(a,true),300); }],
+];
+const STORIES={lock:STORY, card:CARD_STORY, checkout:CHECKOUT_STORY, more:MORE_STORY}, sIdx={lock:0, card:0, checkout:0, more:0};
+$('#tiles').innerHTML='<span></span>'.repeat(30);
+$$('[data-steps]').forEach(s=>s.querySelector('.sdots').innerHTML=STORIES[s.id].map(()=>'<i></i>').join(''));
+function renderStory(dir=1, slide=slides[cur]){
+  const id=slide.id, S=STORIES[id], i=sIdx[id], pre=slide.dataset.pre||(id==='card'?'c-':'s-');
+  const stage=slide.querySelector('.lsstage');
+  stage.className='lsstage '+S[i][1].split(' ').filter(Boolean).map(c=>pre+c).join(' ');
+  stage.dataset.view = S[i][1].split(' ').includes('app') ? 'app' : 'lock';
+  if(S[i][2]) driveApp(slide, S[i][2]);
+  slide.querySelector('.lines').innerHTML=S.slice(0,i+1).map(([t],k)=>`<p class="${k===i?'now'+(dir>0?' new':''):''} ${k<i-2?'gone':''}">${t}</p>`).join('');
+  slide.querySelectorAll('.sdots i').forEach((d,k)=>d.classList.toggle('on',k===i));
+  if(slides[cur]===slide) $('#next').disabled = cur===slides.length-1 && i===S.length-1;
+  if(id==='card') carousel(S[i][1].includes('auto'));
+}
+function fitPhone(){ const s=Math.min(.9,(innerHeight*.8)/956); $$('.lsphone').forEach(p=>{ p.style.transform=`scale(${s})`; p.parentElement.style.width=440*s+'px'; p.parentElement.style.height=956*s+'px'; });
+  const a=956*s/844; $$('.appbox').forEach(b=>{ const f=b.querySelector('iframe'); f.style.transform=`scale(${a})`; b.style.width=390*a+'px'; b.style.height=844*a+'px'; }); }
+const hasSteps=()=>slides[cur]?.hasAttribute('data-steps');
+function next(){ const id=slides[cur].id; if(hasSteps() && sIdx[id]<STORIES[id].length-1){ sIdx[id]++; renderStory(1); } else show(cur+1); }
+function prev(){ const id=slides[cur].id; if(hasSteps() && sIdx[id]>0){ sIdx[id]--; renderStory(-1); } else show(cur-1); }
+
+/* carousel on the card slide: 3 pieces she's wearing, auto-advancing, avatar ring follows */
+const PIECES=[
+  {n:'Cloud Puffer', p:'₹3,990', d:'A soft, oversized puffer for your avatar. Sage green, made for everyday adventures.', img:'../assets/story/puffer-product.png'},
+  {n:'Pleated Mini', p:'₹1,850', d:'Mid-weight pleats that hold their shape. Sits mid-thigh on you.', img:'../assets/gen/p-pleated.png'},
+  {n:'Knee Boots', p:'₹5,200', d:'Soft leather knee boots. Warm enough for the first cold morning.', img:'../assets/gen/p-kneeboots.png'},
+];
+/* run a step's action inside that slide's embedded prototype (same origin), once it has loaded */
+function driveApp(slide, fn){
+  const f=slide.querySelector('.appbox iframe'); if(!f) return;
+  const run=()=>{ const a=f.contentWindow; if(!a || !a.go) return; a.closeSheets(); fn(a); };
+  if(f.contentWindow?.go && f.contentDocument?.readyState==='complete') run(); else f.addEventListener('load',run,{once:true});
+}
+/* the finished lock screen (puffer wallpaper, room widget, v3 card) for the checkout + features slides */
+const lockPhoneHTML=()=>`<div class="lsbox lockp"><div class="lsphone">
+  <div class="wall tex" style="opacity:1"></div><div class="island"></div><div class="sbar"><span>5G</span><i></i></div>
+  <div class="padlock"></div><div class="date">Tuesday, June 9</div><div class="clock">9:41</div>
+  <div class="widget cw"><div class="roomwrap"><img src="../assets/story/avatar-room.png" alt=""><span class="lid l"></span><span class="lid r"></span></div>
+    <div class="friend"><span>P</span>Priya styled this for you</div>
+    <div class="replies"><i>💚 Love it</i><i>Swap something</i></div></div>
+  <div class="lcard"></div>
+  <div class="ktoast">Added to bag · finish in Glance</div>
+  <div class="faceid"><span></span><b>Glance</b></div>
+  <div class="round l"></div><div class="round r"></div><div class="unlock">Swipe up to unlock</div><div class="hbar"></div>
+</div></div>`;
+let cIdx=0, cTimer=null;
+function carousel(auto){
+  const tr=$('#card .ctrack'); clearInterval(cTimer);
+  const go=i=>{ cIdx=i; tr.style.transform=`translateX(${-i*332}px)`; $$('#card .cdots i').forEach((d,k)=>d.classList.toggle('on',k===i)); $$('#card .ring').forEach((r,k)=>r.classList.toggle('on',k===i)); };
+  if(auto){ go(0); cTimer=setInterval(()=>go((cIdx+1)%PIECES.length),2400); } else go(0);
+}
+
+/* ---------- deck navigation ---------- */
+const slides=$$('.slide'); let cur=0;
+$('#prog').innerHTML=slides.map((_,i)=>`<button aria-label="Slide ${i+1}" data-i="${i}"></button>`).join('');
+function show(i){
+  const from=cur; cur=Math.max(0,Math.min(slides.length-1,i));
+  if(from!==cur){ clearInterval(cTimer); if(hasSteps()){ const id=slides[cur].id; sIdx[id] = cur>from ? 0 : STORIES[id].length-1; renderStory(cur>from?1:-1); } }
+  slides.forEach((s,k)=>{ s.classList.toggle('on',k===cur); s.classList.toggle('past',k<cur); });
+  $$('#prog button').forEach((b,k)=>b.classList.toggle('on',k===cur));
+  $('#count').innerHTML=`<b>${String(cur+1).padStart(2,'0')}</b> / ${String(slides.length).padStart(2,'0')}`;
+  $('#prev').disabled=cur===0; $('#next').disabled=cur===slides.length-1 && !hasSteps();
+  const jr=slides[cur].querySelector('.jr'); if(jr) requestAnimationFrame(()=>drawJourney(jr));
+  history.replaceState(null,'','#'+slides[cur].id);
+}
+addEventListener('keydown',e=>{
+  if($('#pop').classList.contains('on')){ if(e.key==='Escape') $('#pop').classList.remove('on'); return; }
+  if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); next(); }
+  if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); prev(); }
+  if(e.key==='Home') show(0); if(e.key==='End') show(slides.length-1);
+});
+$('#prev').onclick=prev; $('#next').onclick=next;
+$$('#prog button').forEach(b=>b.onclick=()=>show(+b.dataset.i));
+addEventListener('resize',()=>{ fitPhone(); const jr=slides[cur].querySelector('.jr'); if(jr) drawJourney(jr); });
+/* build the card slide's three card versions + the carousel */
+const ICON=n=>`<img src="../assets/story/ic-${n}.svg" alt="" width="18" height="18">`;
+const cardHTML=(p,v)=>`<div class="pc ${v}">
+  <div class="pimg" style="background-image:url(${p.img})"></div>
+  <b class="pn">${p.n}</b><span class="pp">${p.p}</span><p>${p.d}</p>
+  ${v==='v1'?`<div class="pacts"><i class="g">Add to cart</i></div>`:''}
+  ${v==='v2'?`<div class="pacts"><i class="o">Wear on avatar</i><i>Wishlist</i><i>Send</i><i class="g">Add to cart</i></div>`:''}
+  ${v==='v3'?`<div class="pacts ic"><i>${ICON('wishlist')}</i><i>${ICON('send')}</i><i class="g">${ICON('cart')}</i></div>`:''}</div>`;
+$$('#card .variants').forEach(el=>el.innerHTML=['v1','v2','v3'].map(v=>cardHTML(PIECES[0],v)).join(''));
+$('#card .ctrack').innerHTML=PIECES.map(p=>cardHTML(p,'v3')).join('');
+$('#card .crowd').innerHTML=PIECES.map(p=>cardHTML(p,'v3')).join('');
+$('#card .cdots').innerHTML=PIECES.map(()=>'<i></i>').join('');
+$$('.lockslot').forEach(el=>{ el.outerHTML=lockPhoneHTML(); });
+$$('.lockp .lcard').forEach(el=>el.innerHTML=cardHTML(PIECES[0],'v3'));
+/* keep ← → working for the deck after clicking inside an embedded app */
+$$('.appbox iframe').forEach(f=>f.addEventListener('load',()=>f.contentWindow.addEventListener('keydown',e=>{
+  if(['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','PageUp','PageDown'].includes(e.key)){ e.preventDefault(); dispatchEvent(new KeyboardEvent('keydown',{key:e.key})); } })));
+fitPhone(); $$('[data-steps]').forEach(s=>renderStory(1,s));
+const start=slides.findIndex(s=>'#'+s.id===location.hash);
+cur=-1; show(start<0?0:start);
+</script>
+</body>
+</html>
